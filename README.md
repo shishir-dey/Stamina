@@ -1,3 +1,25 @@
 # Stamina
 
-Workout plan with 3D muscle anatomy
+A mobile-first workout planner. The first tab opens your last selected workout. Pick a training day, rotate the model to see its primary muscle targets, or tap a muscle to browse exercises. The other tabs preview plans and search the 413 exercises imported from the supplied workbook.
+
+## Run
+
+Use Node 22.13 or later. Run `npm ci` and `npm run dev`. Run `npm run check` for TypeScript and `npm run build` for the production site in `dist/`. Run `npx vite preview` to test the production build locally.
+
+Open the HTTPS site once while online, then use Add to Home Screen to install it on a phone. The production service worker caches the app, library and 3D model. Exercise videos and pictures use external links from the source workbook.
+
+Workout progress, edits and history live in this browser's local storage. Clearing site data removes them. A started session keeps a snapshot of its exercises. Later changes apply to the next session. Completing a session advances to the next workout in the split. Rest days are flexible.
+
+## Publish to GitHub Pages
+
+In [Settings → Pages](https://github.com/shishir-dey/Stamina/settings/pages), select **GitHub Actions** as the publishing source. Pushes to `main` run [the Pages workflow](.github/workflows/pages.yml). You can also run it manually from the Actions tab.
+
+The workflow installs locked dependencies, checks TypeScript and builds with the base path reported by GitHub Pages. Only `dist/` is published. To test the project path locally, run `npm run build -- --base /Stamina/` and then `npx vite preview --base /Stamina/`.
+
+## Data and assets
+
+- `app/training.ts` contains five original routines, with IDs matching the workbook. The training guide inside the app links to the sources. These routines are general starting points for healthy adults.
+- To repeat the import with Python and openpyxl, run `python3 scripts/exercises.py "/path/to/Exercise Library.xlsx"`. Keep IDs stable so saved sessions and plans continue to reference the same exercises.
+- Vite calls `scripts/pack-muscles.ts` to extract every muscular mesh from the original `public/models/atlas.json` and its binary chunks. It preserves every triangle and name. The build ships the compressed muscle layer only. The original atlas does not provide separate geometry for every exercise target, including the latissimus dorsi.
+- [BodyParts3D](https://dbarchive.biosciencedbc.jp/en/bodyparts3d/download.html) © The Database Center for Life Science, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See [source attribution](public/ATTRIBUTION.md) for the existing atlas conversions. The workout app adds filtering, repacking and highlighting.
+- Exercise icons are simplified illustrations. Use the linked demonstrations for movement details.

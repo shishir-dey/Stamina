@@ -1,5 +1,5 @@
 {
-  "name": "anatomy-studio",
+  "name": "stamina",
   "version": "0.1.0",
   "private": true,
   "engines": {
@@ -9,10 +9,12 @@
     "dev": "vite --host 0.0.0.0",
     "build": "vite build",
     "build:vercel": "vite build",
-    "check": "tsc --noEmit"
+    "check": "tsc --noEmit",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "dependencies": {
-    "@base-ui/react": "1.9.0",
+    "@base-ui/react": "1.10.0",
     "@shadcn/react": "0.3.1",
     "@types/three": "^0.187.0",
     "class-variance-authority": "0.7.1",
@@ -21,11 +23,11 @@
     "date-fns": "4.4.0",
     "embla-carousel-react": "8.6.0",
     "input-otp": "1.5.0",
-    "lucide-react": "1.92.0",
+    "lucide-react": "1.94.0",
     "react": "19.3.1",
     "react-day-picker": "10.0.3",
     "react-dom": "19.3.1",
-    "react-resizable-panels": "4.27.3",
+    "react-resizable-panels": "4.27.5",
     "react-server-dom-webpack": "19.3.1",
     "recharts": "3.11.3",
     "shadcn": "4.24.1",
@@ -35,8 +37,8 @@
     "vinext": "1.4.9"
   },
   "devDependencies": {
-    "@cloudflare/vite-plugin": "2.0.3",
-    "@cloudflare/workers-types": "5.20261214.1",
+    "@cloudflare/vite-plugin": "2.2.0",
+    "@cloudflare/workers-types": "5.20261217.1",
     "@openai/sites-vite-plugin": "0.2.0",
     "@tailwindcss/postcss": "4.3.5",
     "@types/node": "26.6.12",
@@ -47,11 +49,12 @@
     "meshoptimizer": "^1.3.0",
     "oxfmt": "0.83.0",
     "oxlint": "1.98.0",
-    "oxlint-tsgolint": "7.0.2009",
+    "oxlint-tsgolint": "7.1.2000",
+    "prettier": "3.10.3",
     "tailwindcss": "4.3.5",
-    "typescript": "7.0.2",
-    "vite": "8.4.3",
-    "wrangler": "4.173.1"
+    "typescript": "7.1.2",
+    "vite": "8.4.4",
+    "wrangler": "4.176.0"
   },
   "type": "module",
   "license": "MIT"
