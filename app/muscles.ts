@@ -78,7 +78,11 @@ export async function loadMuscles(signal: AbortSignal) {
     offset += part.indexCount;
     return { first, end: vertex, group, name: part.name };
   });
-  const active = new T.Color("#ff4637"),
+  const active = new T.Color(
+      getComputedStyle(document.documentElement)
+        .getPropertyValue("--accent")
+        .trim(),
+    ),
     base = new T.Color("#c89383");
   function paint(targets: string[]) {
     const selected = new Set(targets);

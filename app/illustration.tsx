@@ -250,7 +250,7 @@ function pose(id: number): Pose | undefined {
 }
 
 const gray = "#b1b4bb",
-  red = "#ff4a40",
+  red = "var(--accent)",
   ink = "#303138";
 function limb(a: Point, b: Point, width: number, fill: string) {
   const angle = (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI;

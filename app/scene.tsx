@@ -73,7 +73,7 @@ export default function Anatomy({ targets, onMuscle, back }: Props) {
       const body = new T.Group();
       const material = new T.MeshStandardMaterial({
         vertexColors: true,
-        roughness: 0.72,
+        roughness: 1,
         side: T.DoubleSide,
       });
       body.add(new T.Mesh(model.geometry, material));
@@ -227,7 +227,7 @@ export default function Anatomy({ targets, onMuscle, back }: Props) {
           Retry 3D model
         </button>
       )}
-      <div className="view-choice glass">
+      <div className="view-choice model-control">
         {["Front", "Back"].map((v, i) => (
           <button
             key={v}
@@ -239,13 +239,13 @@ export default function Anatomy({ targets, onMuscle, back }: Props) {
         ))}
       </div>
       <button
-        className="expand glass icon"
+        className="expand model-control icon"
         aria-label={expanded ? "Close full screen" : "Full screen"}
         onClick={() => setExpanded(!expanded)}
       >
         {expanded ? <Minimize /> : <Expand />}
       </button>
-      <div className="zoom glass">
+      <div className="zoom model-control">
         <button
           className="icon"
           aria-label="Zoom out"

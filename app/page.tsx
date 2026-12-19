@@ -24,7 +24,6 @@ import {
 } from "./training";
 import { Sheet, WorkoutRow, Library, Details, Guide } from "./ui";
 import { History, Tracker } from "./session";
-import logo from "../web/stamina.svg";
 const Anatomy = lazy(() => import("./scene"));
 const tabs = [
   ["Workout", Dumbbell],
@@ -132,7 +131,12 @@ export default function Home() {
       <header>
         <div className="bar">
           <button className="brand" onClick={() => navigate(0)}>
-            <img src={logo} alt="" />
+            <img
+              src={import.meta.env.BASE_URL + "logo.png"}
+              alt=""
+              width="48"
+              height="48"
+            />
             Stamina
           </button>
           {nav}
