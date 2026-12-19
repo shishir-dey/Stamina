@@ -10,7 +10,21 @@ import {
 } from "node:fs";
 import { gzipSync } from "node:zlib";
 import { basename, join } from "node:path";
-import type { Atlas } from "../app/anatomy";
+
+type Atlas = {
+  chunks: { url: string }[];
+  parts: {
+    id: string;
+    name: string;
+    system: string;
+    chunk: number;
+    positions: number;
+    normals: number;
+    indices: number;
+    vertexCount: number;
+    indexCount: number;
+  }[];
+};
 
 export function packMuscles(root: string) {
   const source = join(root, "public/models");

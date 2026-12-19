@@ -4,7 +4,6 @@ import { readFileSync, writeFileSync, readdirSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
-import tailwindcss from "@tailwindcss/postcss";
 const path = (relative: string) =>
   fileURLToPath(new URL(relative, import.meta.url));
 packMuscles(path("./"));
@@ -45,8 +44,6 @@ export default defineConfig({
       },
     },
   ],
-  resolve: { alias: { "@": path("./") } },
-  css: { postcss: { plugins: [tailwindcss()] } },
   server: { watch: { usePolling: true } },
   build: { outDir: path("./dist"), emptyOutDir: true },
 });
