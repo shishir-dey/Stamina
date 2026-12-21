@@ -10,7 +10,7 @@ Open the HTTPS site once while online, then use Add to Home Screen to install it
 
 Shuffle replaces unpinned exercises for the selected day. All equipment is enabled initially. If there is no matching replacement, that exercise stays in place. Tap **Start workout**, then **Finish workout** to log the day. Leave the sets blank for a basic log or fill in any details you want to keep. Open **History** and select a date to review all workouts logged that day.
 
-Guests use browser storage. Verify your email once to enroll a native Supabase passkey. Signing in with the passkey discards guest data once the account loads successfully. Signed-in workouts require a connection and are saved in Supabase. See the [Supabase setup](supabase/README.md) for passkey domains and deployment.
+Guests use browser storage. **Account → Sign in with Google** uses Supabase Auth. Signing in discards guest data once the account loads successfully. Signed-in workouts require a connection and are saved in Supabase. See the [Supabase setup](supabase/README.md) for Google sign-in and deployment.
 
 A started session keeps a snapshot of its exercises. Later changes apply to the next session. Completing a session advances to the next workout in the split. Rest days are flexible.
 

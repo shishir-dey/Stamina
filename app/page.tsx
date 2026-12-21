@@ -22,12 +22,7 @@ import {
   type Lift,
   type Session,
 } from "./training";
-import {
-  Account,
-  useWorkouts,
-  useIdentity,
-  hasEnrollmentLink,
-} from "./account";
+import { Account, useWorkouts, useIdentity, type Identity } from "./account";
 import { Equipment, Sheet, WorkoutRow, Library, Details, PlanRow } from "./ui";
 import { History, Tracker } from "./session";
 const Anatomy = lazy(() => import("./scene"));
@@ -40,15 +35,13 @@ const tabs = [
 type Tab = (typeof tabs)[number][0];
 type Panel = "equipment" | "tracker" | "details" | "plan" | "reset" | "muscle";
 export default function Home() {
-  const id = useIdentity();
-  if (id === undefined) return null;
-  return <Workspace key={id ?? "guest"} userId={id} />;
+  const identity = useIdentity();
+  if (!identity) return null;
+  return <Workspace key={identity.userId ?? "guest"} {...identity} />;
 }
-function Workspace({ userId }: { userId: string | null }) {
+function Workspace({ userId, signInFailed }: Identity) {
   const { data, setData, account, status, blocked } = useWorkouts(userId);
-  const [tab, setTab] = useState<Tab>(
-    !userId && hasEnrollmentLink() ? "Account" : "Today",
-  );
+  const [tab, setTab] = useState<Tab>(signInFailed ? "Account" : "Today");
   const [panel, show] = useState<Panel>();
   const [selected, select] = useState(0);
   const [muscle, setMuscle] = useState({ name: "", group: "" });
@@ -310,7 +303,9 @@ function Workspace({ userId }: { userId: string | null }) {
           </div>
         )}
         {tab === "History" && <History history={history} />}
-        {tab === "Account" && <Account {...account} />}
+        {tab === "Account" && (
+          <Account {...account} signInFailed={signInFailed} />
+        )}
       </main>
       {panel === "equipment" && (
         <Sheet name="Equipment" close={close}>

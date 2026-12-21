@@ -1,35 +1,28 @@
 # Stamina accounts
 
-Stamina uses [native Supabase passkeys](https://supabase.com/docs/guides/auth/passkeys). The browser uses the publishable key in `app/supabase.json`. The app does not need an Edge Function or an administrative key.
+Stamina uses [Google sign-in through Supabase Auth](https://supabase.com/docs/guides/auth/social-sign-in/auth-google). The browser uses the publishable key in `app/supabase.json`. Keep the Google client secret in Supabase. Never put it in the frontend or GitHub Pages.
 
 ## Hosted project
 
-In Authentication → Passkeys, enable passkeys with these values.
+1. Create a **Web application** client in [Google Auth Platform](https://console.cloud.google.com/auth/clients). Use the origin and callback below. Include the `openid`, email and profile scopes.
+2. In Supabase **Authentication → Providers → Google**, enter the client ID and secret and enable Google. Keep new user signups enabled. Disable email, passkeys and other providers.
+3. Set the Site URL under **Authentication → URL Configuration**. For additional deployments, allow their exact return URLs, including any base path and trailing slash.
+4. Preview migrations with `supabase db push --remote --skip-vault --dry-run` and apply them with `supabase db push --remote --skip-vault`. GitHub Pages publishes only the frontend. The local Auth configuration uses localhost and should stay separate from hosted settings.
 
-| Setting                          | Value                                    |
-| -------------------------------- | ---------------------------------------- |
-| Relying Party Display Name       | `Stamina`                                |
-| Relying Party ID                 | `shishir-dey.github.io`                  |
-| Relying Party Origins            | `https://shishir-dey.github.io`          |
-| Site URL under URL Configuration | `https://shishir-dey.github.io/Stamina/` |
+| Setting                             | Value                                                       |
+| ----------------------------------- | ----------------------------------------------------------- |
+| Google authorized JavaScript origin | `https://shishir-dey.github.io`                             |
+| Google authorized redirect URI      | `https://jhnhomdytkuohfeaozab.supabase.co/auth/v1/callback` |
+| Supabase Site URL                   | `https://shishir-dey.github.io/Stamina/`                    |
 
-Keep the email provider, signup and email confirmation enabled. Use the default Supabase confirmation and magic link templates. [Configure custom SMTP](https://supabase.com/docs/guides/auth/auth-smtp) before opening enrollment to non-team addresses.
+## Sign-in and storage
 
-The relying party ID covers the whole host. Only publish trusted projects on that origin. Changing the ID can prevent users from using their existing passkeys.
+Choose **Account → Sign in with Google**. To access an existing workout history, use the Google account with the same verified email as your Stamina account. Supabase can [link matching identities](https://supabase.com/docs/guides/auth/auth-identity-linking) to the same user ID.
 
-Apply the migrations to a linked project with `supabase db push --remote --skip-vault --dry-run` followed by `supabase db push --remote --skip-vault`. The native migration stops if legacy credentials exist. GitHub Pages publishes only the front end.
+Supabase handles the PKCE exchange when the browser returns to Stamina. The app removes guest data only after the account's workouts load. Cancelling sign-in or failing to load workouts leaves guest data intact. Guest workouts are never uploaded.
 
-## Enrollment and sign-in
-
-1. Choose **Account → Create a passkey** and enter an email address.
-2. Open the latest verification link in the browser used to request it. The email flow uses PKCE and an isolated enrollment session.
-3. Choose **Create passkey** and follow the device prompt. Supabase stores the credential. Keep a synced copy of the passkey to avoid losing access.
-4. Choose **Sign in with a passkey**. Subsequent sign-ins skip email verification.
-
-The workout table requires a matching account ID and a passkey authentication method in the session. Email verification alone leaves guest workouts intact. After a successful passkey sign-in and cloud read, the app removes the guest workout store from this browser.
+The workout policy requires a matching user ID, an OAuth session and a Google identity in Supabase-managed provider metadata. Keep Google as the only enabled OAuth provider. Revisit the policy before enabling other providers.
 
 ## Local development
 
-Use `supabase start` and set `VITE_LOCAL_SUPABASE_KEY` in `web/.env.local` to the local publishable key. Run `npm run dev` and open `http://localhost:5173/`. Open the local email viewer reported by the CLI for the verification link. Local passkeys and GitHub Pages passkeys are separate. Leave the local key unset to work as a guest with a link to the hosted sign-in page.
-
-The CLI configuration uses localhost. Keep hosted settings separate from the local configuration.
+For guest mode, run `npm run dev`. To test with a local Supabase instance, create a separate Google web client with origin `http://localhost:5173` and redirect URI `http://127.0.0.1:54321/auth/v1/callback`. Set `SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID` and `SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET` in `supabase/.env` and run `supabase start`. Set `VITE_LOCAL_SUPABASE_KEY` in `web/.env.local` to the local publishable key. Restart Vite and open `http://localhost:5173/`.

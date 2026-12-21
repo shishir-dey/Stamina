@@ -1205,12 +1205,21 @@ summary {
     grid-template-columns: 1fr;
   }
 }
-.account input {
-  width: 100%;
-  min-height: 46px;
-  padding: 10px 14px;
-  font-size: 1rem;
+.googleSignIn {
+  display: flex;
+  width: fit-content;
+  margin-inline: auto;
+  align-items: center;
+  gap: 12px;
+  padding: 0 16px;
+  min-height: 44px;
+  border-radius: var(--pill);
+  background: white;
+  border: 1px solid #747775;
+  color: #1f1f1f;
+  font-size: var(--label);
+  font-weight: 500;
 }
-.account a.action {
-  text-decoration: none;
+.googleSignIn:hover {
+  background: var(--soft);
 }

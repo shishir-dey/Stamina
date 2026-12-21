@@ -1,330 +1,126 @@
 import { useEffect, useRef, useState } from "react";
 import { createClient } from "@supabase/supabase-js";
-import {
-  ArrowUpRight,
-  Fingerprint,
-  LogOut,
-  Mail,
-  Plus,
-  RotateCcw,
-} from "lucide-react";
+import { LogOut } from "lucide-react";
 import config from "./supabase.json";
 import { emptyState, read, storageKey, type State } from "./training";
 
 const local = import.meta.env.DEV && import.meta.env.VITE_LOCAL_SUPABASE_KEY;
 const url = local ? "http://127.0.0.1:54321" : config.url;
 const key = local || config.key;
-const site = local
-  ? "http://localhost:5173/"
-  : "https://shishir-dey.github.io/Stamina/";
+const params = new URLSearchParams(location.search);
+const returning =
+  params.has("code") ||
+  params.has("error") ||
+  /[#&]error(?:_code)?=/.test(location.hash);
 const client = createClient(url, key, {
-  auth: { detectSessionInUrl: false, storageKey: "stamina.passkey.v1" },
+  auth: { flowType: "pkce", storageKey: "stamina.google.v1" },
 });
 
-// A verified email grants enrollment only. Keep its session separate from the
-// client that reads workouts. Only the PKCE verifier needs to survive a new tab.
-const temporary = new Map<string, string>();
-const enrollment = createClient(url, key, {
-  auth: {
-    flowType: "pkce",
-    detectSessionInUrl: false,
-    autoRefreshToken: false,
-    storageKey: "stamina.enrollment",
-    storage: {
-      getItem(k) {
-        return k.endsWith("-code-verifier")
-          ? localStorage.getItem(k)
-          : (temporary.get(k) ?? null);
-      },
-      setItem(k, v) {
-        if (k.endsWith("-code-verifier")) localStorage.setItem(k, v);
-        else temporary.set(k, v);
-      },
-      removeItem(k) {
-        if (k.endsWith("-code-verifier")) localStorage.removeItem(k);
-        else temporary.delete(k);
-      },
-    },
-  },
-});
-
-export function hasEnrollmentLink() {
-  const params = new URLSearchParams(location.search);
-  return (
-    params.has("code") ||
-    params.has("error") ||
-    location.hash.includes("error_code=")
-  );
-}
-let verification: Promise<boolean> | undefined;
-async function verifyEmail() {
-  const params = new URLSearchParams(location.search);
-  const code = params.get("code");
-  history.replaceState(history.state, "", location.pathname);
-  if (!code) return false;
-  try {
-    const { data, error } = await enrollment.auth.exchangeCodeForSession(code, {
-      flowId: params.get("sb_flow_id") ?? undefined,
-    });
-    return !error && !!data.session;
-  } catch {
-    return false;
-  }
-}
-type AccountProps = { userId: string | null; pending: boolean };
-type Step =
-  "guest" | "email" | "sent" | "checking" | "register" | "created" | "existing";
-export function Account({ userId, pending }: AccountProps) {
-  const [step, change] = useState<Step>(
-    hasEnrollmentLink() || verification ? "checking" : "guest",
-  );
-  const [email, setEmail] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const supported = window.isSecureContext && !!window.PublicKeyCredential;
-
+export type Identity = { userId: string | null; signInFailed: boolean };
+export function useIdentity() {
+  const [identity, setIdentity] = useState<Identity>();
   useEffect(() => {
-    if (userId) return;
-    if (hasEnrollmentLink()) verification ??= verifyEmail();
-    if (!verification) return;
-    let stale = false;
-    async function check() {
-      const verified = await verification;
-      if (stale) return;
-      const { data } = await enrollment.auth.getSession();
-      if (stale) return;
-      if (!verified || !data.session) {
-        verification = undefined;
-        change("guest");
-        if (!verified)
-          setError(
-            "Open the latest verification link in the browser where you requested it, or request another link.",
-          );
-        return;
-      }
-      const result = await enrollment.auth.passkey.list();
-      if (stale) return;
-      if (result.error) {
-        change("guest");
-        setError("Couldn’t check your passkeys. Try again.");
-      } else if (result.data.length) {
-        verification = undefined;
-        change("existing");
-        void enrollment.auth.signOut({ scope: "local" });
-      } else {
-        setEmail(data.session.user.email ?? "");
-        change("register");
-      }
-    }
-    void check();
-    return () => {
-      stale = true;
-    };
-  }, [userId]);
+    // Supabase finishes the PKCE exchange before reporting the initial session.
+    const { data } = client.auth.onAuthStateChange((event, session) => {
+      const callback = returning && event === "INITIAL_SESSION";
+      if (callback) history.replaceState(history.state, "", location.pathname);
+      setIdentity({
+        userId: session?.user.id ?? null,
+        signInFailed: callback && !session,
+      });
+    });
+    return () => data.subscription.unsubscribe();
+  }, []);
+  return identity;
+}
 
-  async function run(action: "send" | "register" | "login" | "logout") {
+type AccountProps = Identity & { pending: boolean };
+export function Account({ userId, pending, signInFailed }: AccountProps) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(
+    signInFailed ? "Google sign-in wasn’t completed. Try again." : "",
+  );
+
+  async function authenticate() {
     setBusy(true);
     setError("");
     try {
-      if (action === "logout") {
-        const { error } = await client.auth.signOut({ scope: "local" });
-        if (error) setError("Couldn’t sign out. Try again.");
-        return;
-      }
-      if (action === "send") {
-        const { error } = await enrollment.auth.signInWithOtp({
-          email: email.trim(),
-          options: { emailRedirectTo: site },
-        });
-        if (error) {
-          setError(
-            error.status === 429
-              ? "Please wait before requesting another link."
-              : error.code === "email_address_not_authorized"
-                ? "Email delivery is currently limited to the Stamina project team."
-                : "Couldn’t send a verification link. Check the email address and try again.",
-          );
-        } else change("sent");
-        return;
-      }
-      const { error } =
-        action === "register"
-          ? await enrollment.auth.registerPasskey()
-          : await client.auth.signInWithPasskey();
-      if (error) {
-        if (error.code === "passkey_disabled")
-          setError("Passkeys are disabled for this project.");
-        else if (
-          error.code === "session_expired" ||
-          ("status" in error && error.status === 401)
-        ) {
-          change("guest");
-          setError("Verification expired. Please verify your email again.");
-        } else setError("Passkey cancelled or unavailable. Try again.");
-        return;
-      }
-      if (action === "register") {
-        verification = undefined;
-        change("created");
-        await enrollment.auth.signOut({ scope: "local" });
-      }
+      const result = userId
+        ? await client.auth.signOut({ scope: "local" })
+        : await client.auth.signInWithOAuth({
+            provider: "google",
+            options: {
+              redirectTo: new URL(import.meta.env.BASE_URL, location.origin)
+                .href,
+            },
+          });
+      if (result.error) throw result.error;
     } catch {
       setError(
-        "Couldn’t complete that step. Check your connection and try again.",
+        userId
+          ? "Couldn’t sign out. Try again."
+          : "Couldn’t sign in with Google. Try again.",
       );
     } finally {
       setBusy(false);
     }
   }
-  function cancel() {
-    if (step === "register") {
-      verification = undefined;
-      void enrollment.auth.signOut({ scope: "local" });
-    }
-    change("guest");
-    setError("");
-  }
+
   return (
     <section className="subpage account">
       <h1>Account</h1>
       {userId ? (
         <>
-          <h2>Signed in with a passkey</h2>
+          <h2>Signed in with Google</h2>
           <p>
             {pending ? "Saving workouts…" : "Workouts saved to your account."}
           </p>
           <button
             className="action soft"
             disabled={busy || pending}
-            onClick={() => run("logout")}
+            onClick={authenticate}
           >
             <LogOut />
             Sign out
           </button>
         </>
-      ) : !supported ? (
-        <p>Passkeys need a supported browser on HTTPS or localhost.</p>
-      ) : location.origin !== new URL(site).origin ? (
-        <>
-          <h2>Guest</h2>
-          <p>Passkeys are tied to the Stamina domain.</p>
-          <a className="action primary" href={site}>
-            <ArrowUpRight /> Open Stamina
-          </a>
-        </>
-      ) : step === "checking" ? (
-        <p role="status">Verifying email…</p>
-      ) : step === "email" || step === "sent" || step === "register" ? (
-        <>
-          {step === "register" ? (
-            <>
-              <h2>Email verified</h2>
-              <p>{email}</p>
-              <button
-                className="action primary"
-                disabled={busy}
-                onClick={() => run("register")}
-              >
-                <Fingerprint />
-                Create passkey
-              </button>
-            </>
-          ) : step === "sent" ? (
-            <>
-              <h2>Check your email</h2>
-              <p>
-                Open the link sent to {email} in this browser to create your
-                passkey.
-              </p>
-              <button
-                className="action soft"
-                disabled={busy}
-                onClick={() => run("send")}
-              >
-                <RotateCcw /> Resend link
-              </button>
-            </>
-          ) : (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                void run("send");
-              }}
-            >
-              <h2>Verify your email</h2>
-              <p>
-                Verify once to set up your passkey. Open the email link in this
-                browser.
-              </p>
-              <input
-                type="email"
-                autoComplete="email"
-                autoCapitalize="none"
-                required
-                aria-label="Email address"
-                placeholder="Email address"
-                className="soft"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-              />
-              <button type="submit" className="action primary" disabled={busy}>
-                <Mail /> Send verification link
-              </button>
-            </form>
-          )}
-          <button className="discard" disabled={busy} onClick={cancel}>
-            Cancel
-          </button>
-        </>
       ) : (
         <>
-          <h2>
-            {step === "created"
-              ? "Passkey created"
-              : step === "existing"
-                ? "Passkey already registered"
-                : "Guest"}
-          </h2>
+          <h2>Guest</h2>
           <p>
             Signing in deletes guest workouts, history and edits in this
             browser. They won’t transfer to your account.
           </p>
           <button
-            className="action primary"
+            className="googleSignIn"
             disabled={busy}
-            onClick={() => run("login")}
+            onClick={authenticate}
           >
-            <Fingerprint />
-            Sign in with a passkey
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                fill="#4285F4"
+                d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.76h3.57c2.08-1.92 3.28-4.74 3.28-8.08z"
+              />
+              <path
+                fill="#34A853"
+                d="M12 23c2.97 0 5.46-.98 7.28-2.67l-3.57-2.76c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+              />
+              <path
+                fill="#FBBC05"
+                d="M5.84 14.09A6.59 6.59 0 0 1 5.5 12c0-.73.13-1.43.34-2.09V7.07H2.18A10.94 10.94 0 0 0 1 12c0 1.77.43 3.44 1.18 4.93l3.66-2.84z"
+              />
+              <path
+                fill="#EA4335"
+                d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84C6.71 7.31 9.14 5.38 12 5.38z"
+              />
+            </svg>
+            Sign in with Google
           </button>
-          {step === "guest" && (
-            <button
-              className="action soft"
-              disabled={busy}
-              onClick={() => {
-                setError("");
-                change("email");
-              }}
-            >
-              <Plus /> Create a passkey
-            </button>
-          )}
         </>
       )}
       {error && <p role="alert">{error}</p>}
     </section>
   );
-}
-
-export function useIdentity() {
-  const [id, setId] = useState<string | null>();
-  useEffect(() => {
-    const { data } = client.auth.onAuthStateChange((_event, session) => {
-      setId(session?.user.id ?? null);
-    });
-    return () => data.subscription.unsubscribe();
-  }, []);
-  return id;
 }
 
 type Sync =
