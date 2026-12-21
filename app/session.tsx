@@ -1,4 +1,11 @@
-import { Check, ChevronLeft, ChevronRight, Timer, X } from "lucide-react";
+import {
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Timer,
+  Trash2,
+  X,
+} from "lucide-react";
 import { useState, useEffect } from "react";
 import {
   plans,
@@ -55,7 +62,7 @@ export function Tracker({
       entries.findIndex((sets) => sets.some((s) => !s.done)),
     ),
   );
-  const [confirm, setConfirm] = useState<"finish" | "discard">();
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
   const l = lifts[index];
   const past = previous(history, l.id);
   const count = entries.flat().filter((s) => s.done).length;
@@ -78,23 +85,19 @@ export function Tracker({
         : session.restEnd;
     update({ ...session, entries: next, restEnd });
   }
-  if (confirm)
+  if (confirmDiscard)
     return (
       <div className="confirm">
-        <p>
-          {confirm === "discard"
-            ? "Discard this session and its logged sets?"
-            : "Save this workout and move to the next day? Set details are optional."}
-        </p>
+        <p>Discard this session and its logged sets?</p>
         <div className="actions">
-          <button className="action soft" onClick={() => setConfirm(undefined)}>
-            Cancel
-          </button>
           <button
-            className="action primary"
-            onClick={confirm === "discard" ? discard : finish}
+            className="action soft"
+            onClick={() => setConfirmDiscard(false)}
           >
-            {confirm === "discard" ? "Discard" : "Save workout"}
+            <X /> Cancel
+          </button>
+          <button className="action primary" onClick={discard}>
+            <Trash2 /> Discard
           </button>
         </div>
       </div>
@@ -196,14 +199,14 @@ export function Tracker({
       <div className="actions">
         {index < lifts.length - 1 && (
           <button className="action soft" onClick={() => go(index + 1)}>
-            Next
+            <ChevronRight /> Next
           </button>
         )}
-        <button className="action primary" onClick={() => setConfirm("finish")}>
-          Finish workout
+        <button className="action primary" onClick={finish}>
+          <Check /> Finish workout
         </button>
       </div>
-      <button className="discard" onClick={() => setConfirm("discard")}>
+      <button className="discard" onClick={() => setConfirmDiscard(true)}>
         <X />
         Discard session
       </button>
@@ -236,112 +239,119 @@ export function History({ history }: { history: State["history"] }) {
   }
   return (
     <section className="subpage history">
-      <div className="heading">
-        <h1>History</h1>
-        <button className="today" onClick={() => select(today)}>
-          Today
-        </button>
+      <div className="historyCalendar">
+        <div className="heading">
+          <h1>History</h1>
+          <button
+            className="today"
+            aria-label="Jump to today"
+            onClick={() => select(today)}
+          >
+            Today
+          </button>
+        </div>
+        <div className="heading">
+          <button
+            className="icon soft"
+            aria-label="Previous month"
+            onClick={() => changeMonth(-1)}
+          >
+            <ChevronLeft />
+          </button>
+          <h2 aria-live="polite">
+            {first.toLocaleDateString(undefined, {
+              month: "long",
+              year: "numeric",
+            })}
+          </h2>
+          <button
+            className="icon soft"
+            aria-label="Next month"
+            onClick={() => changeMonth(1)}
+          >
+            <ChevronRight />
+          </button>
+        </div>
+        <div className="calendar">
+          {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => (
+            <span key={d}>{d}</span>
+          ))}
+          {Array.from({ length: count }, (_, i) => {
+            const date = new Date(year, month, i + 1);
+            const key = dateKey(date);
+            const total = logs.get(key)?.length ?? 0;
+            return (
+              <button
+                key={key}
+                style={
+                  i === 0
+                    ? { gridColumnStart: ((first.getDay() + 6) % 7) + 1 }
+                    : undefined
+                }
+                aria-label={
+                  date.toLocaleDateString(undefined, { dateStyle: "long" }) +
+                  (total
+                    ? ", " + total + (total === 1 ? " workout" : " workouts")
+                    : "")
+                }
+                aria-pressed={key === dateKey(selected)}
+                aria-current={key === dateKey(today) ? "date" : undefined}
+                className={total ? "trained" : ""}
+                onClick={() => select(date)}
+              >
+                {i + 1}
+              </button>
+            );
+          })}
+        </div>
       </div>
-      <div className="heading">
-        <button
-          className="icon soft"
-          aria-label="Previous month"
-          onClick={() => changeMonth(-1)}
-        >
-          <ChevronLeft />
-        </button>
-        <h2 aria-live="polite">
-          {first.toLocaleDateString(undefined, {
+      <section className="dayLog" aria-labelledby="log-date">
+        <h2 id="log-date" aria-live="polite">
+          {selected.toLocaleDateString(undefined, {
+            weekday: "long",
             month: "long",
-            year: "numeric",
+            day: "numeric",
           })}
         </h2>
-        <button
-          className="icon soft"
-          aria-label="Next month"
-          onClick={() => changeMonth(1)}
-        >
-          <ChevronRight />
-        </button>
-      </div>
-      <div className="calendar">
-        {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => (
-          <span key={d}>{d}</span>
-        ))}
-        {Array.from({ length: count }, (_, i) => {
-          const date = new Date(year, month, i + 1);
-          const key = dateKey(date);
-          const total = logs.get(key)?.length ?? 0;
+        {!sessions.length && <p>No workouts logged.</p>}
+        {sessions.map((session) => {
+          const plan = plans[session.plan];
+          const detailed = session.entries.some((row) => row.some(loggedSet));
           return (
-            <button
-              key={key}
-              style={
-                i === 0
-                  ? { gridColumnStart: ((first.getDay() + 6) % 7) + 1 }
-                  : undefined
-              }
-              aria-label={
-                date.toLocaleDateString(undefined, { dateStyle: "long" }) +
-                (total
-                  ? ", " + total + (total === 1 ? " workout" : " workouts")
-                  : "")
-              }
-              aria-pressed={key === dateKey(selected)}
-              aria-current={key === dateKey(today) ? "date" : undefined}
-              className={total ? "trained" : ""}
-              onClick={() => select(date)}
-            >
-              {i + 1}
-            </button>
+            <article key={session.finished}>
+              <div className="heading">
+                <h3>
+                  {plan.name} · {plan.days[session.day].name}
+                </h3>
+                <time>
+                  {new Date(session.finished).toLocaleTimeString(undefined, {
+                    hour: "numeric",
+                    minute: "2-digit",
+                  })}
+                </time>
+              </div>
+              {session.lifts.map((l, i) => {
+                const sets = session.entries[i].flatMap((s, j) =>
+                  loggedSet(s)
+                    ? [
+                        <div key={j}>
+                          Set {j + 1} · {formatSet(s, l.unit)}
+                        </div>,
+                      ]
+                    : [],
+                );
+                if (detailed && !sets.length) return null;
+                return (
+                  <div className="logRow" key={l.id}>
+                    <span>{title(l.id)}</span>
+                    <div>{sets}</div>
+                  </div>
+                );
+              })}
+            </article>
           );
         })}
-      </div>
-      <h2>
-        {selected.toLocaleDateString(undefined, {
-          weekday: "long",
-          month: "long",
-          day: "numeric",
-        })}
-      </h2>
-      {!sessions.length && <p>No workouts logged.</p>}
-      {sessions.map((session) => {
-        const plan = plans[session.plan];
-        const detailed = session.entries.some((row) => row.some(loggedSet));
-        return (
-          <article key={session.finished}>
-            <div className="heading">
-              <h3>
-                {plan.name} · {plan.days[session.day].name}
-              </h3>
-              <time>
-                {new Date(session.finished).toLocaleTimeString(undefined, {
-                  hour: "numeric",
-                  minute: "2-digit",
-                })}
-              </time>
-            </div>
-            {!detailed && <p>Workout logged without set details.</p>}
-            {session.lifts.map((l, i) => {
-              const sets = session.entries[i].flatMap((s, j) =>
-                loggedSet(s)
-                  ? [
-                      <div key={j}>
-                        Set {j + 1} · {formatSet(s, l.unit)}
-                      </div>,
-                    ]
-                  : [],
-              );
-              if (detailed && !sets.length) return null;
-              return (
-                <div className="logRow" key={l.id}>
-                  <span>{title(l.id)}</span>
-                  <div>{sets}</div>
-                </div>
-              );
-            })}
-          </article>
-        );
-      })}
+      </section>
     </section>
   );
 }

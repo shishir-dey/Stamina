@@ -1,10 +1,7 @@
 import { useState, useMemo, lazy, Suspense } from "react";
 import {
-  BookOpen,
-  Check,
-  ChevronDown,
-  ChevronRight,
-  CircleHelp,
+  X,
+  Info,
   Dumbbell,
   CalendarDays,
   CircleUserRound,
@@ -13,7 +10,6 @@ import {
   SlidersHorizontal,
   Layers,
   Play,
-  Plus,
   RotateCcw,
 } from "lucide-react";
 import {
@@ -32,18 +28,17 @@ import {
   useIdentity,
   hasEnrollmentLink,
 } from "./account";
-import { Equipment, Sheet, WorkoutRow, Library, Details, Guide } from "./ui";
+import { Equipment, Sheet, WorkoutRow, Library, Details, PlanRow } from "./ui";
 import { History, Tracker } from "./session";
 const Anatomy = lazy(() => import("./scene"));
 const tabs = [
-  ["Workout", Dumbbell],
+  ["Today", Dumbbell],
   ["Plans", Layers],
-  ["Library", BookOpen],
   ["History", CalendarDays],
   ["Account", CircleUserRound],
 ] as const;
-type Panel =
-  "equipment" | "guide" | "tracker" | "details" | "plan" | "reset" | "muscle";
+type Tab = (typeof tabs)[number][0];
+type Panel = "equipment" | "tracker" | "details" | "plan" | "reset" | "muscle";
 export default function Home() {
   const id = useIdentity();
   if (id === undefined) return null;
@@ -51,12 +46,12 @@ export default function Home() {
 }
 function Workspace({ userId }: { userId: string | null }) {
   const { data, setData, account, status, blocked } = useWorkouts(userId);
-  const [tab, setTab] = useState(!userId && hasEnrollmentLink() ? 4 : 0);
+  const [tab, setTab] = useState<Tab>(
+    !userId && hasEnrollmentLink() ? "Account" : "Today",
+  );
   const [panel, show] = useState<Panel>();
   const [selected, select] = useState(0);
-  const [preview, previewPlan] = useState(0);
   const [muscle, setMuscle] = useState({ name: "", group: "" });
-  const [filter, setFilter] = useState("");
   const [notice, notify] = useState<React.ReactNode>("");
   const { plan, days, edits, active, history } = data;
   const current = plans[plan];
@@ -91,11 +86,10 @@ function Workspace({ userId }: { userId: string | null }) {
   function close() {
     show(undefined);
   }
-  function navigate(next: number, initial = "") {
+  function navigate(next: Tab) {
     close();
     notify("");
     setTab(next);
-    setFilter(initial);
     window.scrollTo(0, 0);
   }
   function choose(id: number) {
@@ -136,36 +130,50 @@ function Workspace({ userId }: { userId: string | null }) {
         ...history,
       ],
     });
-    navigate(0);
+    navigate("Today");
     notify(
       <>
         {plans[session.plan].days[session.day].name} logged in History.
-        {!active && (
-          <button
-            className="today"
-            onClick={() => {
-              setData(data);
-              notify("");
-            }}
-          >
-            Undo
-          </button>
-        )}
+        <button
+          className="today"
+          onClick={() => {
+            setData(data);
+            notify("");
+          }}
+        >
+          Undo
+        </button>
       </>,
     );
   }
-  function usePlan(id: number) {
+  function selectSplit(id: number) {
+    if (id === plan) return;
     setData({ ...data, plan: id });
-    navigate(0);
+    window.scrollTo(0, 0);
   }
-  const previewData = plans[preview];
+  const dayPicker = (
+    <div className="days" role="group" aria-label="Training day">
+      {current.days.map((d, i) => (
+        <button
+          key={d.name}
+          aria-pressed={i === index}
+          onClick={() => {
+            notify("");
+            setData({ ...data, days: { ...days, [plan]: i } });
+          }}
+        >
+          {d.name}
+        </button>
+      ))}
+    </div>
+  );
   const nav = (
     <nav aria-label="Main">
-      {tabs.map(([label, Icon], i) => (
+      {tabs.map(([label, Icon]) => (
         <button
           key={label}
-          aria-current={tab === i ? "page" : undefined}
-          onClick={() => navigate(i)}
+          aria-current={tab === label ? "page" : undefined}
+          onClick={() => navigate(label)}
         >
           <Icon />
           {label}
@@ -177,7 +185,7 @@ function Workspace({ userId }: { userId: string | null }) {
     <>
       <header>
         <div className="bar">
-          <button className="brand" onClick={() => navigate(0)}>
+          <button className="brand" onClick={() => navigate("Today")}>
             <img
               src={import.meta.env.BASE_URL + "logo.png"}
               alt=""
@@ -187,20 +195,11 @@ function Workspace({ userId }: { userId: string | null }) {
             Stamina
           </button>
           {nav}
-          <div className="utilities">
-            <button
-              className="icon"
-              aria-label="Training guide"
-              onClick={() => show("guide")}
-            >
-              <CircleHelp />
-            </button>
-          </div>
         </div>
       </header>
       {status}
       <main>
-        {tab === 0 && (
+        {tab === "Today" && (
           <div className="workout">
             <Suspense fallback={<div className="viewer" />}>
               <Anatomy
@@ -214,12 +213,7 @@ function Workspace({ userId }: { userId: string | null }) {
             </Suspense>
             <section className="routine">
               <div className="heading">
-                <h1>
-                  <button onClick={() => navigate(1)}>
-                    {current.name}
-                    <ChevronDown />
-                  </button>
-                </h1>
+                <h1>{current.name}</h1>
                 <div className="tools">
                   <button
                     className={
@@ -241,29 +235,9 @@ function Workspace({ userId }: { userId: string | null }) {
                   >
                     <Shuffle />
                   </button>
-                  <button
-                    className="icon soft"
-                    aria-label="Add exercise"
-                    onClick={() => navigate(2)}
-                  >
-                    <Plus />
-                  </button>
                 </div>
               </div>
-              <div className="days" aria-label="Sessions">
-                {current.days.map((d, i) => (
-                  <button
-                    key={d.name}
-                    aria-pressed={i === index}
-                    onClick={() => {
-                      notify("");
-                      setData({ ...data, days: { ...days, [plan]: i } });
-                    }}
-                  >
-                    {d.name}
-                  </button>
-                ))}
-              </div>
+              {dayPicker}
               {notice && (
                 <div className="notice" role="status">
                   {notice}
@@ -291,78 +265,53 @@ function Workspace({ userId }: { userId: string | null }) {
                   </div>
                 ))}
               </div>
-              {!lifts.length && (
-                <button className="action soft" onClick={() => navigate(2)}>
-                  <Plus />
-                  Add exercise
-                </button>
-              )}
+              {!lifts.length && <p>No exercises planned for {day.name}.</p>}
               {(active || lifts.length > 0) && (
-                <div className="actions start">
-                  {!active && (
-                    <button
-                      className="action soft"
-                      onClick={() => finish(newSession())}
-                    >
-                      <Check />
-                      Log workout
-                    </button>
-                  )}
-                  <button className="action primary" onClick={start}>
-                    <Play fill="currentColor" />
-                    {active
-                      ? "Resume " + plans[active.plan].days[active.day].name
-                      : "Start workout"}
-                  </button>
-                </div>
-              )}
-              {edits[key] && (
-                <button className="discard" onClick={() => show("reset")}>
-                  <RotateCcw /> Restore workout
+                <button className="primary start" onClick={start}>
+                  <Play fill="currentColor" />
+                  {active
+                    ? "Resume " + plans[active.plan].days[active.day].name
+                    : "Start workout"}
                 </button>
               )}
             </section>
           </div>
         )}
-        {tab === 1 && (
-          <section className="subpage">
-            <h1>Workout Plans</h1>
-            {plans.map((p, i) => (
-              <button
-                key={p.name}
-                className="listRow planRow"
-                onClick={() => {
-                  previewPlan(i);
-                  show("plan");
-                }}
-              >
-                <span className="rowTitle">
-                  {p.name}
-                  {i === plan && <Check className="tick" />}
-                </span>
-                <span>{p.days.length} days</span>
-                <ChevronRight className="arrow" />
-              </button>
-            ))}
-          </section>
+        {tab === "Plans" && (
+          <div className="plans">
+            <section className="splits" aria-label="Training split">
+              <div className="heading">
+                <h1>Splits</h1>
+                <button
+                  className="icon"
+                  aria-label="Split overview"
+                  onClick={() => show("plan")}
+                >
+                  <Info />
+                </button>
+              </div>
+              <div className="splitList">
+                {plans.map((p, i) => (
+                  <PlanRow
+                    key={p.name}
+                    name={p.name}
+                    detail={p.days.length + " days"}
+                    selected={i === plan}
+                    onClick={() => selectSplit(i)}
+                  />
+                ))}
+              </div>
+            </section>
+            <section className="library" aria-label="Exercise library">
+              <h2>Exercise Library</h2>
+              {dayPicker}
+              <Library key={key} day={day.name} lifts={lifts} choose={choose} />
+            </section>
+          </div>
         )}
-        {tab === 2 && (
-          <Library
-            key={filter}
-            initial={filter}
-            day={day.name}
-            lifts={lifts}
-            choose={choose}
-          />
-        )}
-        {tab === 3 && <History history={history} />}
-        {tab === 4 && <Account {...account} />}
+        {tab === "History" && <History history={history} />}
+        {tab === "Account" && <Account {...account} />}
       </main>
-      {panel === "guide" && (
-        <Sheet name="Training guide" close={close}>
-          <Guide schedule={current.schedule} />
-        </Sheet>
-      )}
       {panel === "equipment" && (
         <Sheet name="Equipment" close={close}>
           <Equipment
@@ -404,23 +353,23 @@ function Workspace({ userId }: { userId: string | null }) {
         </Sheet>
       )}
       {panel === "plan" && (
-        <Sheet name={previewData.name} close={close}>
-          <p>{previewData.schedule}</p>
-          {previewData.days.map((d, i) => (
+        <Sheet name={current.name} close={close}>
+          <p>{current.schedule}</p>
+          {current.days.map((d, i) => (
             <details key={i}>
               <summary>{d.name}</summary>
-              {(edits[preview + "-" + i] ?? d.lifts).map((l) => (
+              {(edits[plan + "-" + i] ?? d.lifts).map((l) => (
                 <p key={l.id}>
                   {title(l.id)} · {l.sets} × {l.min}–{l.max} {l.unit}
                 </p>
               ))}
             </details>
           ))}
-          <div className="actions">
-            <button className="action primary" onClick={() => usePlan(preview)}>
-              {preview === plan ? "View workout" : "Use plan"}
+          {edits[key] && (
+            <button className="discard" onClick={() => show("reset")}>
+              <RotateCcw /> Restore {day.name}
             </button>
-          </div>
+          )}
         </Sheet>
       )}
       {panel === "reset" && (
@@ -428,7 +377,7 @@ function Workspace({ userId }: { userId: string | null }) {
           <p>This replaces your edits with the original exercises and sets.</p>
           <div className="actions">
             <button className="action soft" onClick={close}>
-              Cancel
+              <X /> Cancel
             </button>
             <button
               className="action primary"
@@ -440,7 +389,7 @@ function Workspace({ userId }: { userId: string | null }) {
                 close();
               }}
             >
-              Restore
+              <RotateCcw /> Restore
             </button>
           </div>
         </Sheet>
@@ -452,16 +401,30 @@ function Workspace({ userId }: { userId: string | null }) {
             .map((l) => (
               <WorkoutRow key={l.id} lift={l} open={() => choose(l.id)} />
             ))}
-          <div className="actions">
-            <button
-              className="action primary"
-              onClick={() => navigate(2, muscle.group)}
-            >
-              {muscle.group
-                ? "Browse " + muscle.group.toLowerCase() + " exercises"
-                : "Exercise library"}
-            </button>
-          </div>
+          {!targets.includes(muscle.group) && (
+            <p>No exercises for this muscle on {day.name}.</p>
+          )}
+          <details className="credits">
+            <summary>Anatomy credits</summary>
+            <p>
+              <a
+                href="https://dbarchive.biosciencedbc.jp/en/bodyparts3d/download.html"
+                target="_blank"
+                rel="noreferrer"
+              >
+                BodyParts3D 4.0
+              </a>{" "}
+              © The Database Center for Life Science,{" "}
+              <a
+                href="https://creativecommons.org/licenses/by/4.0/"
+                target="_blank"
+                rel="noreferrer"
+              >
+                CC BY 4.0
+              </a>
+              . Adapted with muscle filtering, compression and workout colors.
+            </p>
+          </details>
         </Sheet>
       )}
     </>

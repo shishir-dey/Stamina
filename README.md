@@ -1,6 +1,6 @@
 # Stamina
 
-A mobile-first workout planner. The first tab opens your last selected workout. Pick a training day, rotate the model to see its primary muscle targets, or tap a muscle to browse exercises. The remaining tabs open Plans, Library, History and Account. The library contains 413 exercises from the supplied workbook.
+A mobile-first workout planner. **Today** opens your last selected workout. Pick a training day, rotate the model to see its primary muscle targets, or tap a muscle to see its exercises for the selected day. **Plans** combines the training splits and the library of 413 exercises imported from the supplied workbook. Change splits and add exercises in Plans. The selected day updates Today. The day’s exercises appear first in the library with a checkmark. Each split remembers its selected day.
 
 ## Run
 
@@ -8,7 +8,7 @@ Use Node 22.13 or later. Run `npm ci` and `npm run dev`. Run `npm run check` for
 
 Open the HTTPS site once while online, then use Add to Home Screen to install it on a phone. The production service worker caches the app, library and 3D model. Exercise videos and pictures use external links from the source workbook.
 
-Shuffle replaces unpinned exercises for the selected day. All equipment is enabled initially. If there is no matching replacement, that exercise stays in place. Tap **Log workout** to record the day immediately or **Start workout** to track optional sets. Open **History** and select a date to review all workouts logged that day.
+Shuffle replaces unpinned exercises for the selected day. All equipment is enabled initially. If there is no matching replacement, that exercise stays in place. Tap **Start workout**, then **Finish workout** to log the day. Leave the sets blank for a basic log or fill in any details you want to keep. Open **History** and select a date to review all workouts logged that day.
 
 Guests use browser storage. Verify your email once to enroll a native Supabase passkey. Signing in with the passkey discards guest data once the account loads successfully. Signed-in workouts require a connection and are saved in Supabase. See the [Supabase setup](supabase/README.md) for passkey domains and deployment.
 
@@ -22,7 +22,7 @@ The workflow installs locked dependencies, checks TypeScript and builds with the
 
 ## Data and assets
 
-- `app/training.ts` contains five original routines, with IDs matching the workbook. The training guide inside the app links to the sources. These routines are general starting points for healthy adults.
+- `app/training.ts` contains five original routines, with IDs matching the workbook. These routines are general starting points for healthy adults.
 - To repeat the import with Python and openpyxl, run `python3 scripts/exercises.py "/path/to/Exercise Library.xlsx"`. Keep IDs stable so saved sessions and plans continue to reference the same exercises.
 - Vite calls `scripts/pack-muscles.ts` to extract every muscular mesh from the original `public/models/atlas.json` and its binary chunks. It preserves every triangle and name. The build ships the compressed muscle layer only. The original atlas does not provide separate geometry for every exercise target, including the latissimus dorsi.
 - [BodyParts3D](https://dbarchive.biosciencedbc.jp/en/bodyparts3d/download.html) © The Database Center for Life Science, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See [source attribution](public/ATTRIBUTION.md) for the existing atlas conversions. The workout app adds filtering, repacking and highlighting.

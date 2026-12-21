@@ -33,6 +33,8 @@ for (const plan of plans) {
 const push = plans[0].days[0].lifts;
 assert.notDeepEqual(shuffle(push, equipment), push);
 const partial = { weight: "10", reps: "", done: false, entered: true };
+assert.ok(!loggedSet({ weight: "", reps: "", done: false }));
+assert.ok(!loggedSet({ ...partial, weight: "" }));
 assert.ok(loggedSet(partial));
 assert.equal(formatSet(partial, "reps"), "10 kg");
 assert.ok(!loggedSet({ reps: "8", weight: "", done: false }));

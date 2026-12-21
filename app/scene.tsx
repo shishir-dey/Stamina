@@ -231,10 +231,12 @@ export default function Anatomy({ targets, onMuscle, back }: Props) {
         {["Front", "Back"].map((v, i) => (
           <button
             key={v}
+            aria-label={v}
             aria-pressed={rear === !!i}
             onClick={() => api.current?.rotate(!!i)}
           >
-            {v}
+            {v[0]}
+            <span>{v.slice(1)}</span>
           </button>
         ))}
       </div>

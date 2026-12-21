@@ -16,6 +16,7 @@
   --on-accent: #fff;
   --accent-text: #b4371d;
   --accent-soft: #fceae6;
+  --pill: 999px;
   --width: 1120px;
   --label: 0.875rem;
   --body: 0.9375rem;
@@ -95,19 +96,26 @@ svg {
 .model-control {
   position: absolute;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--paper);
+  gap: 5px;
+}
+.model-control.icon,
+.model-control .icon {
+  display: grid;
+  place-items: center;
   border: 1px solid var(--line);
-  border-radius: 99px;
+  background: var(--paper);
+  border-radius: 50%;
 }
 .view-choice {
   top: 16px;
   left: 16px;
+  gap: 0;
   padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--pill);
+  background: var(--paper);
 }
 .view-choice button {
-  border-radius: 99px;
   padding: 7px 14px;
   font-size: 0.8125rem;
   color: var(--gray);
@@ -124,13 +132,6 @@ svg {
   bottom: 16px;
   left: 50%;
   transform: translateX(-50%);
-  padding: 1px 4px;
-}
-.zoom .icon {
-  width: 42px;
-}
-.model-control .icon:hover {
-  background: var(--soft);
 }
 .viewer.expanded {
   position: fixed;
@@ -192,13 +193,12 @@ main {
   align-items: center;
 }
 .brand,
-.utilities,
 .tools,
 nav,
 nav button,
 .heading,
-.heading h1 button,
 .action,
+.start,
 .actions,
 .tags,
 .step,
@@ -223,34 +223,29 @@ nav button,
   margin-inline: -6px;
   mix-blend-mode: multiply;
 }
-.utilities {
-  gap: 6px;
-  justify-self: end;
-}
-.utilities svg {
-  height: 21px;
-  width: 21px;
-}
-.utilities .icon:hover {
-  background: var(--soft);
-}
 nav,
 .days {
-  background: var(--soft);
-  border-radius: 13px;
   padding: 3px;
+  background: var(--soft);
+  border-radius: var(--pill);
+}
+nav button,
+.days button,
+.view-choice button {
+  border-radius: var(--pill);
 }
 nav button,
 .days button {
-  border-radius: 10px;
   color: var(--gray);
-  justify-content: center;
-  gap: 8px;
   font-size: var(--label);
   min-height: 36px;
+  white-space: nowrap;
+}
+nav button {
+  gap: 8px;
+  justify-content: center;
   padding: 0 20px;
   border: 1px solid transparent;
-  white-space: nowrap;
 }
 nav button[aria-current] {
   color: var(--accent-text);
@@ -284,19 +279,8 @@ main {
   justify-content: space-between;
   gap: 12px;
 }
-.heading h1 button {
-  font-weight: inherit;
-  gap: 8px;
-  text-align: left;
-}
-.heading h1 svg {
-  width: 19px;
-  height: 19px;
-  color: var(--gray);
-}
-.soft,
+.soft:not(.action),
 .search,
-select,
 .tag,
 .setGrid input {
   background: var(--soft);
@@ -320,11 +304,9 @@ select,
   margin: 16px 0 6px;
   gap: 2px;
 }
-.days button {
-  padding: 0;
-}
 .days [aria-pressed="true"],
-.primary {
+.primary:not(.action),
+.action.primary svg {
   background: var(--accent);
   color: var(--on-accent);
 }
@@ -396,28 +378,50 @@ select,
 .action {
   font-size: var(--body);
   font-weight: 450;
-  border-radius: 12px;
-  gap: 9px;
+  gap: 10px;
   min-height: 46px;
   justify-content: center;
-  width: 100%;
-  padding: 8px 14px;
+  max-width: 100%;
+  margin-inline: auto;
+  color: var(--ink);
+}
+.action svg {
+  background: var(--soft);
+  width: 46px;
+  height: 46px;
+  padding: 12px;
+  border-radius: 50%;
+}
+.action.primary {
+  color: var(--accent-text);
 }
 .actions {
+  justify-content: space-evenly;
   gap: 14px;
   margin-top: 24px;
 }
+.actions .action {
+  margin: 0;
+  flex-direction: column;
+  font-size: var(--label);
+  gap: 5px;
+}
 .actions .icon {
-  width: 50px;
-  height: 50px;
+  align-self: flex-start;
+  width: 46px;
+  height: 46px;
 }
 .start {
-  margin-top: 18px;
-  height: 48px;
+  margin: 18px auto 0;
+  min-height: 46px;
+  padding: 0 24px;
+  gap: 8px;
+  border-radius: var(--pill);
+  font-weight: 450;
 }
 .start svg {
-  width: 15px;
-  height: 15px;
+  width: 16px;
+  height: 16px;
 }
 .subpage {
   max-width: 780px;
@@ -427,23 +431,36 @@ select,
 .subpage > .heading {
   margin-bottom: 22px;
 }
-.planRow {
-  min-height: 68px;
+.plans {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5%;
+  align-items: start;
 }
-.planRow .rowTitle {
-  font-size: 1.0625rem;
+.splits {
+  position: sticky;
+  top: 20px;
+}
+.splits .heading,
+.library h2 {
+  min-height: 42px;
+  margin-bottom: 16px;
+}
+.library h2 {
   display: flex;
   align-items: center;
-  gap: 16px;
+  font-size: clamp(1.5rem, 2.1vw, 1.75rem);
+  font-weight: 350;
+  letter-spacing: -0.028em;
 }
-.tick {
-  stroke-width: 2;
-  color: var(--accent);
-  width: 18px;
-  height: 18px;
+.splits .heading > .icon {
+  color: var(--gray);
 }
-.planRow > span:nth-child(2),
-.libMuscle {
+.library .days {
+  margin: 0 0 14px;
+}
+.rowDetail {
+  white-space: nowrap;
   font-size: var(--label);
   color: var(--gray);
 }
@@ -478,12 +495,13 @@ select {
 }
 select {
   appearance: none;
-  background-color: var(--soft);
+  background-color: transparent;
+  border: 0;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%23666' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-  background-position: right 10px center;
+  background-position: right 8px center;
   background-repeat: no-repeat;
   height: 48px;
-  padding: 0 31px 0 12px;
+  padding: 0 31px 0 8px;
   cursor: pointer;
 }
 .mini.icon {
@@ -494,8 +512,13 @@ select {
   background: var(--accent-soft);
   color: var(--accent-text);
 }
-.libraryList .listRow {
+.listRow {
   min-height: 54px;
+  padding-inline: 10px;
+}
+.listRow[aria-pressed="true"],
+.listRow.included {
+  color: var(--accent-text);
 }
 .empty {
   padding: 40px 0;
@@ -541,14 +564,15 @@ h3 {
   font-weight: 500;
   margin: 18px 0 6px;
 }
-p,
-.guide a {
+p {
   color: #50565a;
   line-height: 1.5;
   margin: 8px 0 14px;
 }
-.guide a {
-  display: block;
+.credits {
+  margin-top: 20px;
+}
+.credits a {
   color: var(--accent-text);
   text-underline-offset: 3px;
 }
@@ -643,12 +667,17 @@ summary {
   background: var(--accent-soft);
 }
 @media (hover: hover) {
-  .soft:hover,
+  .listRow:hover .icon.soft,
+  nav button:not([aria-current]):hover,
+  .model-control .icon:hover,
+  .soft:not(.action):hover,
+  .action.soft:hover svg,
   .days button[aria-pressed="false"]:hover {
     background: #e8eae9;
     color: #111;
   }
-  .primary:hover:not(:disabled) {
+  .action.primary:hover:not(:disabled) svg,
+  .start:hover {
     background: #d43d20;
   }
   .exerciseRow:hover .rowTitle,
@@ -672,9 +701,6 @@ summary {
     left: 14px;
     top: 14px;
   }
-  .view-choice button {
-    padding: 8px 11px;
-  }
   .expand {
     right: 14px;
     top: 14px;
@@ -684,9 +710,6 @@ summary {
   }
 }
 @media (max-width: 850px) {
-  nav button {
-    padding: 0 15px;
-  }
   .brand {
     font-size: 1.125rem;
     gap: 6px;
@@ -705,6 +728,16 @@ summary {
     font-size: 0.8125rem;
   }
 }
+@media (max-width: 1130px) {
+  .filters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .search {
+    grid-column: 1/-1;
+  }
+}
 @media (max-width: 760px) {
   .bar,
   main {
@@ -717,14 +750,6 @@ summary {
   }
   header {
     border: none;
-  }
-  .utilities {
-    gap: 2px;
-    margin-right: -8px;
-  }
-  .utilities svg {
-    width: 22px;
-    height: 22px;
   }
   nav {
     position: fixed;
@@ -751,18 +776,18 @@ summary {
     width: 21px;
   }
   nav button[aria-current] {
-    background: transparent;
+    background: var(--accent-soft);
     border-color: transparent;
   }
   main {
     margin-top: 0;
-    margin-bottom: calc(72px + env(safe-area-inset-bottom));
+    margin-bottom: calc(82px + env(safe-area-inset-bottom));
   }
   .workout {
     display: block;
   }
   .viewer {
-    height: clamp(236px, 30svh, 350px);
+    height: clamp(228px, 28.5svh, 350px);
     position: relative;
     top: 0;
     border-radius: 16px;
@@ -777,11 +802,15 @@ summary {
     left: 10px;
     top: 10px;
     flex-direction: column;
-    border-radius: 20px;
   }
   .view-choice button {
-    font-size: 0.8125rem;
-    padding: 9px 10px;
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    border-radius: 50%;
+  }
+  .view-choice button span {
+    display: none;
   }
   .expand {
     top: 10px;
@@ -795,10 +824,9 @@ summary {
     left: auto;
     transform: none;
     flex-direction: column-reverse;
-    padding: 2px;
   }
   .zoom .icon {
-    width: 35px;
+    width: 38px;
     height: 38px;
   }
   .model-control svg {
@@ -811,20 +839,16 @@ summary {
   h1 {
     font-size: 1.375rem;
   }
-  .heading h1 button {
-    gap: 7px;
-  }
   .tools .icon {
     width: 40px;
     height: 40px;
   }
   .days {
-    padding: 3px;
     gap: 0;
-    margin: 8px -2px 4px;
+    margin: 8px 0 4px;
   }
   .days button {
-    font-size: clamp(0.75rem, 3.32vw, 0.875rem);
+    font-size: clamp(0.75rem, 3.32vw, 0.8125rem);
   }
   .exerciseRow {
     min-height: clamp(51px, 6svh, 58px);
@@ -841,35 +865,39 @@ summary {
   }
   .start {
     margin-top: 10px;
-    height: 46px;
   }
   .subpage {
     margin: 16px auto;
   }
+  .historyCalendar > .heading,
   .subpage > .heading,
   .subpage > h1 {
     margin-bottom: 20px;
   }
+  .plans {
+    display: block;
+    margin-top: 12px;
+  }
+  .splits {
+    position: static;
+  }
+  .splits .heading {
+    margin-bottom: 4px;
+  }
+  .library h2 {
+    margin: 16px 0 8px;
+    font-size: 1.375rem;
+  }
+  .library .days {
+    margin-bottom: 12px;
+  }
   .filters {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 10px;
-  }
-  .search {
-    grid-column: 1/-1;
-  }
-  .libMuscle {
-    display: none;
+    margin-bottom: 12px;
   }
   .listRow {
+    min-height: 48px;
+    padding-inline: 0;
     gap: 8px;
-  }
-  .planRow {
-    min-height: 60px;
-  }
-  .planRow .rowTitle {
-    font-size: 1rem;
-    gap: 9px;
   }
   dialog {
     margin: auto auto 0;
@@ -1041,6 +1069,30 @@ summary {
 .account {
   max-width: 510px;
 }
+@media (min-width: 761px) {
+  .history {
+    display: grid;
+    grid-template-columns: minmax(0, 46fr) minmax(0, 49fr);
+    gap: 5%;
+    align-items: start;
+    max-width: var(--width);
+  }
+  .historyCalendar {
+    position: sticky;
+    top: 20px;
+  }
+  .historyCalendar > .heading {
+    margin-bottom: 22px;
+  }
+  .dayLog > h2 {
+    display: flex;
+    align-items: center;
+    min-height: 37px;
+  }
+  .dayLog > article:first-of-type {
+    margin-top: 22px;
+  }
+}
 .today,
 [role="alert"] button {
   color: var(--accent-text);
@@ -1116,7 +1168,7 @@ summary {
     padding: 0 10px;
   }
   .bar {
-    grid-template-columns: auto 1fr auto;
+    grid-template-columns: auto 1fr;
     gap: 12px;
   }
   nav {
@@ -1134,14 +1186,6 @@ summary {
   }
 }
 @media (max-width: 420px) {
-  .actions.start {
-    gap: 8px;
-  }
-  .start .action {
-    padding: 6px;
-    gap: 5px;
-    font-size: var(--label);
-  }
   .equipment {
     font-size: var(--label);
   }
@@ -1159,9 +1203,6 @@ summary {
 @media (max-width: 365px) {
   .equipment {
     grid-template-columns: 1fr;
-  }
-  .start svg {
-    display: none;
   }
 }
 .account input {

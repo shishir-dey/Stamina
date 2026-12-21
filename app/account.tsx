@@ -1,6 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { createClient } from "@supabase/supabase-js";
-import { Fingerprint, LogOut } from "lucide-react";
+import {
+  ArrowUpRight,
+  Fingerprint,
+  LogOut,
+  Mail,
+  Plus,
+  RotateCcw,
+} from "lucide-react";
 import config from "./supabase.json";
 import { emptyState, read, storageKey, type State } from "./training";
 
@@ -202,7 +209,7 @@ export function Account({ userId, pending }: AccountProps) {
           <h2>Guest</h2>
           <p>Passkeys are tied to the Stamina domain.</p>
           <a className="action primary" href={site}>
-            Open Stamina
+            <ArrowUpRight /> Open Stamina
           </a>
         </>
       ) : step === "checking" ? (
@@ -234,7 +241,7 @@ export function Account({ userId, pending }: AccountProps) {
                 disabled={busy}
                 onClick={() => run("send")}
               >
-                Resend link
+                <RotateCcw /> Resend link
               </button>
             </>
           ) : (
@@ -261,7 +268,7 @@ export function Account({ userId, pending }: AccountProps) {
                 onChange={(e) => setEmail(e.target.value)}
               />
               <button type="submit" className="action primary" disabled={busy}>
-                Send verification link
+                <Mail /> Send verification link
               </button>
             </form>
           )}
@@ -299,7 +306,7 @@ export function Account({ userId, pending }: AccountProps) {
                 change("email");
               }}
             >
-              Create a passkey
+              <Plus /> Create a passkey
             </button>
           )}
         </>
