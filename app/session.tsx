@@ -2,7 +2,11 @@ import { Check, ChevronLeft, ChevronRight, Timer, X } from "lucide-react";
 import { useState, useEffect } from "react";
 import {
   plans,
+  dateKey,
+  formatSet,
+  loggedSet,
   range,
+  previous,
   time,
   title,
   exercise,
@@ -33,11 +37,13 @@ function Rest({ end, skip }: { end: number; skip: () => void }) {
 }
 export function Tracker({
   session,
+  history,
   update,
   finish,
   discard,
 }: {
   session: Session;
+  history: State["history"];
   update: (next: Session) => void;
   finish: () => void;
   discard: () => void;
@@ -51,6 +57,7 @@ export function Tracker({
   );
   const [confirm, setConfirm] = useState<"finish" | "discard">();
   const l = lifts[index];
+  const past = previous(history, l.id);
   const count = entries.flat().filter((s) => s.done).length;
   const total = entries.flat().length;
   function edit(
@@ -60,6 +67,7 @@ export function Tracker({
   ) {
     const next = entries.map((row) => row.slice());
     const item = { ...next[index][i], [key]: value };
+    if (key !== "done") item.entered = true;
 
     next[index][i] = item;
     const restEnd =
@@ -76,10 +84,7 @@ export function Tracker({
         <p>
           {confirm === "discard"
             ? "Discard this session and its logged sets?"
-            : count +
-              " of " +
-              total +
-              " sets complete. Save completed sets and advance to the next workout?"}
+            : "Save this workout and move to the next day? Set details are optional."}
         </p>
         <div className="actions">
           <button className="action soft" onClick={() => setConfirm(undefined)}>
@@ -152,7 +157,7 @@ export function Tracker({
             type="text"
             onFocus={(e) => e.target.select()}
             inputMode="decimal"
-            placeholder="—"
+            placeholder={past?.[i]?.done ? past[i].weight || "—" : "—"}
             disabled={s.done}
             value={s.weight}
             onChange={(e) => {
@@ -176,7 +181,6 @@ export function Tracker({
           />
           <button
             className={"icon " + (s.done ? "checked" : "soft")}
-            disabled={!Number(s.reps)}
             aria-pressed={s.done}
             aria-label={"Complete set " + (i + 1)}
             onClick={() => edit(i, "done", !s.done)}
@@ -195,11 +199,7 @@ export function Tracker({
             Next
           </button>
         )}
-        <button
-          className="action primary"
-          disabled={!count}
-          onClick={() => setConfirm("finish")}
-        >
+        <button className="action primary" onClick={() => setConfirm("finish")}>
           Finish workout
         </button>
       </div>
@@ -210,44 +210,138 @@ export function Tracker({
     </>
   );
 }
+
 export function History({ history }: { history: State["history"] }) {
-  return history.length ? (
-    history.map((session) => {
-      const plan = plans[session.plan];
-      return (
-        <details key={session.started}>
-          <summary>
-            {plan.days[session.day].name} ·{" "}
-            {new Date(session.finished).toLocaleDateString(undefined, {
-              day: "numeric",
-              month: "short",
-              year: "numeric",
-            })}
-          </summary>
-          <p>{plan.name}</p>
-          {session.lifts.map((l, i) => {
-            const done = session.entries[i].filter((s) => s.done);
-            if (!done.length) return null;
-            return (
-              <p key={i}>
-                <strong>{title(l.id)}</strong>
-                <br />
-                {done
-                  .map(
-                    (s) =>
-                      (s.weight ? s.weight + " kg × " : "") +
-                      s.reps +
-                      " " +
-                      l.unit,
-                  )
-                  .join(", ")}
-              </p>
-            );
+  const today = new Date();
+  const [selected, select] = useState(() => new Date());
+  const year = selected.getFullYear(),
+    month = selected.getMonth();
+  const first = new Date(year, month, 1);
+  const count = new Date(year, month + 1, 0).getDate();
+  const logs = new Map<string, State["history"]>();
+  for (const session of history) {
+    const key = session.date ?? dateKey(new Date(session.finished));
+    if (!logs.has(key)) logs.set(key, []);
+    logs.get(key)!.push(session);
+  }
+  const sessions = logs.get(dateKey(selected)) ?? [];
+  function changeMonth(delta: number) {
+    const next = new Date(year, month + delta, 1);
+    select(
+      next.getMonth() === today.getMonth() &&
+        next.getFullYear() === today.getFullYear()
+        ? today
+        : next,
+    );
+  }
+  return (
+    <section className="subpage history">
+      <div className="heading">
+        <h1>History</h1>
+        <button className="today" onClick={() => select(today)}>
+          Today
+        </button>
+      </div>
+      <div className="heading">
+        <button
+          className="icon soft"
+          aria-label="Previous month"
+          onClick={() => changeMonth(-1)}
+        >
+          <ChevronLeft />
+        </button>
+        <h2 aria-live="polite">
+          {first.toLocaleDateString(undefined, {
+            month: "long",
+            year: "numeric",
           })}
-        </details>
-      );
-    })
-  ) : (
-    <p className="empty">No completed workouts yet.</p>
+        </h2>
+        <button
+          className="icon soft"
+          aria-label="Next month"
+          onClick={() => changeMonth(1)}
+        >
+          <ChevronRight />
+        </button>
+      </div>
+      <div className="calendar">
+        {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => (
+          <span key={d}>{d}</span>
+        ))}
+        {Array.from({ length: count }, (_, i) => {
+          const date = new Date(year, month, i + 1);
+          const key = dateKey(date);
+          const total = logs.get(key)?.length ?? 0;
+          return (
+            <button
+              key={key}
+              style={
+                i === 0
+                  ? { gridColumnStart: ((first.getDay() + 6) % 7) + 1 }
+                  : undefined
+              }
+              aria-label={
+                date.toLocaleDateString(undefined, { dateStyle: "long" }) +
+                (total
+                  ? ", " + total + (total === 1 ? " workout" : " workouts")
+                  : "")
+              }
+              aria-pressed={key === dateKey(selected)}
+              aria-current={key === dateKey(today) ? "date" : undefined}
+              className={total ? "trained" : ""}
+              onClick={() => select(date)}
+            >
+              {i + 1}
+            </button>
+          );
+        })}
+      </div>
+      <h2>
+        {selected.toLocaleDateString(undefined, {
+          weekday: "long",
+          month: "long",
+          day: "numeric",
+        })}
+      </h2>
+      {!sessions.length && <p>No workouts logged.</p>}
+      {sessions.map((session) => {
+        const plan = plans[session.plan];
+        const detailed = session.entries.some((row) => row.some(loggedSet));
+        return (
+          <article key={session.finished}>
+            <div className="heading">
+              <h3>
+                {plan.name} · {plan.days[session.day].name}
+              </h3>
+              <time>
+                {new Date(session.finished).toLocaleTimeString(undefined, {
+                  hour: "numeric",
+                  minute: "2-digit",
+                })}
+              </time>
+            </div>
+            {!detailed && <p>Workout logged without set details.</p>}
+            {session.lifts.map((l, i) => {
+              const sets = session.entries[i].flatMap((s, j) =>
+                loggedSet(s)
+                  ? [
+                      <div key={j}>
+                        Set {j + 1} · {formatSet(s, l.unit)}
+                      </div>,
+                    ]
+                  : [],
+              );
+              if (detailed && !sets.length) return null;
+              return (
+                <div className="logRow" key={l.id}>
+                  <span>{title(l.id)}</span>
+                  <div>{sets}</div>
+                </div>
+              );
+            })}
+          </article>
+        );
+      })}
+    </section>
   );
 }

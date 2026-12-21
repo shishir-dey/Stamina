@@ -13,3 +13,7 @@ work/
 # Generated anatomy assets and dependency lockfile
 public/models/
 package-lock.json
+
+# Local Supabase CLI state and generated configuration
+supabase/.temp/
+supabase/config.jsonc

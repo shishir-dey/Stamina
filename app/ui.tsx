@@ -13,6 +13,8 @@ import {
 import { Illustration } from "./illustration";
 import {
   defaults,
+  equipment,
+  formatSet,
   exercise,
   exercises,
   previous,
@@ -120,10 +122,7 @@ export function WorkoutRow({ lift, open }: { lift: Lift; open: () => void }) {
   );
 }
 
-const options = (key: "equipment" | "muscle") =>
-  [...new Set(exercises.map((e) => e[key]))].sort();
-const equipment = options("equipment"),
-  muscles = options("muscle");
+const muscles = [...new Set(exercises.map((e) => e.muscle))].sort();
 export function Library({
   lifts,
   choose,
@@ -298,10 +297,7 @@ export function Details({
       </div>
       {last && (
         <p>
-          Last session ·{" "}
-          {last
-            .map((s) => (s.weight ? s.weight + " kg × " : "") + s.reps)
-            .join(", ")}
+          Last session · {last.map((s) => formatSet(s, draft.unit)).join(", ")}
         </p>
       )}
       <Step
@@ -469,5 +465,54 @@ export function Guide({ schedule }: { schedule: string }) {
         Split vs. full-body research review
       </a>
     </div>
+  );
+}
+
+export function Equipment({
+  selected,
+  save,
+}: {
+  selected: string[];
+  save: (items: string[]) => void;
+}) {
+  const [items, setItems] = useState(selected);
+  const all = items.length === equipment.length;
+  return (
+    <>
+      <div className="heading">
+        <span>Equipment for shuffle</span>
+        <button
+          className="today"
+          onClick={() => setItems(all ? [] : equipment)}
+        >
+          {all ? "Clear all" : "Select all"}
+        </button>
+      </div>
+      <div className="equipment">
+        {equipment.map((item) => (
+          <label key={item}>
+            <input
+              type="checkbox"
+              checked={items.includes(item)}
+              onChange={(e) =>
+                setItems(
+                  e.target.checked
+                    ? [...items, item]
+                    : items.filter((x) => x !== item),
+                )
+              }
+            />
+            {item}
+          </label>
+        ))}
+      </div>
+      <button
+        className="action primary"
+        disabled={!items.length}
+        onClick={() => save(items)}
+      >
+        Done
+      </button>
+    </>
   );
 }

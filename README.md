@@ -1,6 +1,6 @@
 # Stamina
 
-A mobile-first workout planner. The first tab opens your last selected workout. Pick a training day, rotate the model to see its primary muscle targets, or tap a muscle to browse exercises. The other tabs preview plans and search the 413 exercises imported from the supplied workbook.
+A mobile-first workout planner. The first tab opens your last selected workout. Pick a training day, rotate the model to see its primary muscle targets, or tap a muscle to browse exercises. The remaining tabs open Plans, Library, History and Account. The library contains 413 exercises from the supplied workbook.
 
 ## Run
 
@@ -8,7 +8,11 @@ Use Node 22.13 or later. Run `npm ci` and `npm run dev`. Run `npm run check` for
 
 Open the HTTPS site once while online, then use Add to Home Screen to install it on a phone. The production service worker caches the app, library and 3D model. Exercise videos and pictures use external links from the source workbook.
 
-Workout progress, edits and history live in this browser's local storage. Clearing site data removes them. A started session keeps a snapshot of its exercises. Later changes apply to the next session. Completing a session advances to the next workout in the split. Rest days are flexible.
+Shuffle replaces unpinned exercises for the selected day. All equipment is enabled initially. If there is no matching replacement, that exercise stays in place. Tap **Log workout** to record the day immediately or **Start workout** to track optional sets. Open **History** and select a date to review all workouts logged that day.
+
+Guests use browser storage. Verify your email once to enroll a native Supabase passkey. Signing in with the passkey discards guest data once the account loads successfully. Signed-in workouts require a connection and are saved in Supabase. See the [Supabase setup](supabase/README.md) for passkey domains and deployment.
+
+A started session keeps a snapshot of its exercises. Later changes apply to the next session. Completing a session advances to the next workout in the split. Rest days are flexible.
 
 ## Publish to GitHub Pages
 

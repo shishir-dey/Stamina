@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, lazy, Suspense } from "react";
+import { useState, useMemo, lazy, Suspense } from "react";
 import {
   BookOpen,
   Check,
@@ -6,7 +6,11 @@ import {
   ChevronRight,
   CircleHelp,
   Dumbbell,
-  History as HistoryIcon,
+  CalendarDays,
+  CircleUserRound,
+  Pin,
+  Shuffle,
+  SlidersHorizontal,
   Layers,
   Play,
   Plus,
@@ -14,33 +18,46 @@ import {
 } from "lucide-react";
 import {
   plans,
-  previous,
-  read,
-  storageKey,
+  dateKey,
+  equipment,
+  shuffle,
   target,
   title,
-  type State,
+  type Lift,
   type Session,
 } from "./training";
-import { Sheet, WorkoutRow, Library, Details, Guide } from "./ui";
+import {
+  Account,
+  useWorkouts,
+  useIdentity,
+  hasEnrollmentLink,
+} from "./account";
+import { Equipment, Sheet, WorkoutRow, Library, Details, Guide } from "./ui";
 import { History, Tracker } from "./session";
 const Anatomy = lazy(() => import("./scene"));
 const tabs = [
   ["Workout", Dumbbell],
   ["Plans", Layers],
   ["Library", BookOpen],
+  ["History", CalendarDays],
+  ["Account", CircleUserRound],
 ] as const;
 type Panel =
-  "history" | "guide" | "tracker" | "details" | "plan" | "reset" | "muscle";
+  "equipment" | "guide" | "tracker" | "details" | "plan" | "reset" | "muscle";
 export default function Home() {
-  const [data, setData] = useState<State>(read);
-  const [tab, setTab] = useState(0);
+  const id = useIdentity();
+  if (id === undefined) return null;
+  return <Workspace key={id ?? "guest"} userId={id} />;
+}
+function Workspace({ userId }: { userId: string | null }) {
+  const { data, setData, account, status, blocked } = useWorkouts(userId);
+  const [tab, setTab] = useState(!userId && hasEnrollmentLink() ? 4 : 0);
   const [panel, show] = useState<Panel>();
   const [selected, select] = useState(0);
   const [preview, previewPlan] = useState(0);
   const [muscle, setMuscle] = useState({ name: "", group: "" });
   const [filter, setFilter] = useState("");
-  const [storageError, setStorageError] = useState(false);
+  const [notice, notify] = useState<React.ReactNode>("");
   const { plan, days, edits, active, history } = data;
   const current = plans[plan];
   const index = days[plan] || 0;
@@ -51,19 +68,32 @@ export default function Home() {
     () => [...new Set(lifts.map((l) => target(l.id)))],
     [lifts],
   );
-  useEffect(() => {
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(data));
-      setStorageError(false);
-    } catch {
-      setStorageError(true);
-    }
-  }, [data]);
+  const gear = data.equipment ?? equipment;
+  if (blocked) return status;
+  function saveLifts(list: Lift[]) {
+    notify("");
+    setData({ ...data, edits: { ...edits, [key]: list } });
+  }
+  function randomize() {
+    const next = shuffle(lifts, gear);
+    const unchanged = next.filter(
+      (l, i) => !l.pinned && l.id === lifts[i].id,
+    ).length;
+    saveLifts(next);
+    if (unchanged)
+      notify(
+        unchanged === 1
+          ? "One exercise kept because no matching alternative was available."
+          : unchanged +
+              " exercises kept because no matching alternatives were available.",
+      );
+  }
   function close() {
     show(undefined);
   }
   function navigate(next: number, initial = "") {
     close();
+    notify("");
     setTab(next);
     setFilter(initial);
     window.scrollTo(0, 0);
@@ -72,40 +102,57 @@ export default function Home() {
     select(id);
     show("details");
   }
-  function start() {
-    if (!active) {
-      const entries = lifts.map((l) => {
-        const past = previous(history, l.id);
-        return Array.from({ length: l.sets }, (_, i) => ({
-          weight: past?.[i]?.done ? past[i].weight : "",
-          reps: String(l.min),
+  function newSession(): Session {
+    return {
+      plan,
+      day: index,
+      lifts,
+      started: Date.now(),
+      restEnd: 0,
+      entries: lifts.map((l) =>
+        Array.from({ length: l.sets }, () => ({
+          weight: "",
+          reps: "",
           done: false,
-        }));
-      });
-      setData({
-        ...data,
-        active: {
-          plan,
-          day: index,
-          lifts,
-          started: Date.now(),
-          entries,
-          restEnd: 0,
-        },
-      });
-    }
+        })),
+      ),
+    };
+  }
+  function start() {
+    notify("");
+    if (!active) setData({ ...data, active: newSession() });
     show("tracker");
   }
   function finish(session: Session) {
+    const finished = Date.now();
     const next = (session.day + 1) % plans[session.plan].days.length;
     setData({
       ...data,
       active: undefined,
       plan: session.plan,
       days: { ...days, [session.plan]: next },
-      history: [{ ...session, finished: Date.now() }, ...history],
+      history: [
+        { ...session, finished, date: dateKey(new Date(finished)) },
+        ...history,
+      ],
     });
     navigate(0);
+    notify(
+      <>
+        {plans[session.plan].days[session.day].name} logged in History.
+        {!active && (
+          <button
+            className="today"
+            onClick={() => {
+              setData(data);
+              notify("");
+            }}
+          >
+            Undo
+          </button>
+        )}
+      </>,
+    );
   }
   function usePlan(id: number) {
     setData({ ...data, plan: id });
@@ -148,21 +195,10 @@ export default function Home() {
             >
               <CircleHelp />
             </button>
-            <button
-              className="icon"
-              aria-label="Workout history"
-              onClick={() => show("history")}
-            >
-              <HistoryIcon />
-            </button>
           </div>
         </div>
       </header>
-      {storageError && (
-        <div role="alert">
-          Device storage unavailable. Changes will only last until you reload.
-        </div>
-      )}
+      {status}
       <main>
         {tab === 0 && (
           <div className="workout">
@@ -185,15 +221,26 @@ export default function Home() {
                   </button>
                 </h1>
                 <div className="tools">
-                  {edits[key] && (
-                    <button
-                      className="icon soft"
-                      aria-label="Restore workout"
-                      onClick={() => show("reset")}
-                    >
-                      <RotateCcw />
-                    </button>
-                  )}
+                  <button
+                    className={
+                      "icon " +
+                      (gear.length === equipment.length ? "soft" : "highlight")
+                    }
+                    aria-label="Select equipment"
+                    title="Select equipment"
+                    onClick={() => show("equipment")}
+                  >
+                    <SlidersHorizontal />
+                  </button>
+                  <button
+                    className="icon soft"
+                    aria-label="Shuffle workout"
+                    title="Shuffle workout"
+                    disabled={lifts.every((l) => l.pinned)}
+                    onClick={randomize}
+                  >
+                    <Shuffle />
+                  </button>
                   <button
                     className="icon soft"
                     aria-label="Add exercise"
@@ -208,17 +255,40 @@ export default function Home() {
                   <button
                     key={d.name}
                     aria-pressed={i === index}
-                    onClick={() =>
-                      setData({ ...data, days: { ...days, [plan]: i } })
-                    }
+                    onClick={() => {
+                      notify("");
+                      setData({ ...data, days: { ...days, [plan]: i } });
+                    }}
                   >
                     {d.name}
                   </button>
                 ))}
               </div>
+              {notice && (
+                <div className="notice" role="status">
+                  {notice}
+                </div>
+              )}
               <div className="rows">
                 {lifts.map((l) => (
-                  <WorkoutRow key={l.id} lift={l} open={() => choose(l.id)} />
+                  <div className="lift" key={l.id}>
+                    <WorkoutRow lift={l} open={() => choose(l.id)} />
+                    <button
+                      className="icon pin"
+                      title={l.pinned ? "Unpin" : "Pin"}
+                      aria-label={(l.pinned ? "Unpin " : "Pin ") + title(l.id)}
+                      aria-pressed={!!l.pinned}
+                      onClick={() =>
+                        saveLifts(
+                          lifts.map((item) =>
+                            item === l ? { ...l, pinned: !l.pinned } : item,
+                          ),
+                        )
+                      }
+                    >
+                      <Pin fill={l.pinned ? "currentColor" : "none"} />
+                    </button>
+                  </div>
                 ))}
               </div>
               {!lifts.length && (
@@ -228,11 +298,27 @@ export default function Home() {
                 </button>
               )}
               {(active || lifts.length > 0) && (
-                <button className="action primary start" onClick={start}>
-                  <Play fill="currentColor" />
-                  {active
-                    ? "Resume " + plans[active.plan].days[active.day].name
-                    : "Start workout"}
+                <div className="actions start">
+                  {!active && (
+                    <button
+                      className="action soft"
+                      onClick={() => finish(newSession())}
+                    >
+                      <Check />
+                      Log workout
+                    </button>
+                  )}
+                  <button className="action primary" onClick={start}>
+                    <Play fill="currentColor" />
+                    {active
+                      ? "Resume " + plans[active.plan].days[active.day].name
+                      : "Start workout"}
+                  </button>
+                </div>
+              )}
+              {edits[key] && (
+                <button className="discard" onClick={() => show("reset")}>
+                  <RotateCcw /> Restore workout
                 </button>
               )}
             </section>
@@ -269,21 +355,31 @@ export default function Home() {
             choose={choose}
           />
         )}
+        {tab === 3 && <History history={history} />}
+        {tab === 4 && <Account {...account} />}
       </main>
       {panel === "guide" && (
         <Sheet name="Training guide" close={close}>
           <Guide schedule={current.schedule} />
         </Sheet>
       )}
-      {panel === "history" && (
-        <Sheet name="Workout history" close={close}>
-          <History history={history} />
+      {panel === "equipment" && (
+        <Sheet name="Equipment" close={close}>
+          <Equipment
+            selected={gear}
+            save={(items) => {
+              notify("");
+              setData({ ...data, equipment: items });
+              close();
+            }}
+          />
         </Sheet>
       )}
       {panel === "tracker" && active && (
         <Sheet name={plans[active.plan].days[active.day].name} close={close}>
           <Tracker
             session={active}
+            history={history}
             update={(s) => setData({ ...data, active: s })}
             finish={() => finish(active)}
             discard={() => {
@@ -301,7 +397,7 @@ export default function Home() {
             lifts={lifts}
             history={history}
             save={(list) => {
-              setData({ ...data, edits: { ...edits, [key]: list } });
+              saveLifts(list);
               close();
             }}
           />
@@ -339,6 +435,7 @@ export default function Home() {
               onClick={() => {
                 const copy = { ...edits };
                 delete copy[key];
+                notify("");
                 setData({ ...data, edits: copy });
                 close();
               }}

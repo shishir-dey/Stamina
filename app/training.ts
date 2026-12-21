@@ -1,4 +1,4 @@
-import library from "./exercises.json";
+import library from "./exercises.json" with { type: "json" };
 
 export type Exercise = (typeof library)[number];
 export const exercises = library;
@@ -56,6 +56,7 @@ export function target(id: number) {
   return exercise(id).muscle;
 }
 export type Lift = {
+  pinned?: boolean;
   id: number;
   sets: number;
   min: number;
@@ -299,7 +300,16 @@ export function range(lift: Lift) {
 export function time(seconds: number) {
   return Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
 }
-export type SetEntry = { weight: string; reps: string; done: boolean };
+export type SetEntry = {
+  weight: string;
+  reps: string;
+  done: boolean;
+  entered?: boolean;
+};
+// Legacy sessions prefilled unchecked sets with targets, not actual results.
+export function loggedSet(s: SetEntry) {
+  return s.done || (s.entered && !!(s.weight || s.reps));
+}
 export type Session = {
   plan: number;
   day: number;
@@ -313,9 +323,13 @@ export type State = {
   days: Record<number, number>;
   edits: Record<string, Lift[]>;
   active?: Session;
-  history: (Session & { finished: number })[];
+  equipment?: string[];
+  history: (Session & { finished: number; date?: string })[];
 };
 export const storageKey = "stamina.workouts.v1";
+export function emptyState(): State {
+  return { plan: 0, days: {}, edits: {}, history: [] };
+}
 export function read(): State {
   try {
     const saved = JSON.parse(
@@ -332,7 +346,7 @@ export function read(): State {
   } catch {
     /* Storage can be unavailable in private mode. */
   }
-  return { plan: 0, days: {}, edits: {}, history: [] };
+  return emptyState();
 }
 export function previous(history: State["history"], id: number) {
   for (const session of history) {
@@ -340,4 +354,57 @@ export function previous(history: State["history"], id: number) {
     if (index >= 0 && session.entries[index].some((s) => s.done))
       return session.entries[index];
   }
+}
+export const equipment = [...new Set(exercises.map((e) => e.equipment))].sort();
+
+function pattern(id: number) {
+  const name = exercise(id).name;
+  return [
+    /fly|butterfly|crossover/i,
+    /press|push ?up/i,
+    /row/i,
+    /pull ?up|pulldown|chin ?up/i,
+    /squat|lunge|leg press/i,
+    /deadlift|good morning/i,
+    /curl/i,
+    /raise/i,
+    /extension|pushdown/i,
+  ].findIndex((re) => re.test(name));
+}
+
+// Keep each slot's training target, prescription and position. Reserve all
+// original IDs so an unchanged or pinned lift can never appear twice.
+export function shuffle(lifts: Lift[], allowed: string[]) {
+  const taken = new Set(lifts.map((l) => l.id));
+  const available = exercises.filter((e) => allowed.includes(e.equipment));
+  return lifts.map((l) => {
+    if (l.pinned) return l;
+    const matches = available.filter(
+      (e) =>
+        !taken.has(e.id) &&
+        target(e.id) === target(l.id) &&
+        defaults(e.id).unit === l.unit &&
+        e.movement === exercise(l.id).movement,
+    );
+    if (!matches.length) return l;
+    const similar = matches.filter((e) => pattern(e.id) === pattern(l.id));
+    const pool = similar.length ? similar : matches;
+    const { id } = pool[Math.floor(Math.random() * pool.length)];
+    taken.add(id);
+    return { ...l, id };
+  });
+}
+export function dateKey(date: Date) {
+  return [
+    date.getFullYear(),
+    String(date.getMonth() + 1).padStart(2, "0"),
+    String(date.getDate()).padStart(2, "0"),
+  ].join("-");
+}
+export function formatSet(s: SetEntry, unit: Lift["unit"]) {
+  return (
+    [s.weight && s.weight + " kg", s.reps && s.reps + " " + unit]
+      .filter(Boolean)
+      .join(" × ") || "Done"
+  );
 }
