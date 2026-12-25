@@ -81,6 +81,7 @@ function Workspace({ userId, signInFailed }: Identity) {
     if (
       list &&
       row &&
+      list.scrollHeight > list.clientHeight &&
       (row.offsetTop < list.scrollTop ||
         row.offsetTop + row.offsetHeight > list.scrollTop + list.clientHeight)
     ) {
@@ -187,7 +188,7 @@ function Workspace({ userId, signInFailed }: Identity) {
         ? { ...data.variants, [next.name]: id }
         : data.variants,
     });
-    window.scrollTo(0, 0);
+    if (window.matchMedia("(min-width: 761px)").matches) window.scrollTo(0, 0);
   }
   function selectDay(i: number) {
     notify("");

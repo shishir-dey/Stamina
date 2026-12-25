@@ -1225,16 +1225,18 @@ summary {
   background: var(--soft);
 }
 
-.splitList {
-  position: relative;
-  max-height: max(216px, calc(100svh - 200px));
-  overflow-y: auto;
-  scroll-snap-type: y proximity;
-  scrollbar-width: thin;
-  scrollbar-color: var(--line) transparent;
-}
-.splitOption {
-  scroll-snap-align: start;
+@media (min-width: 761px) {
+  .splitList {
+    position: relative;
+    max-height: max(216px, calc(100svh - 200px));
+    overflow-y: auto;
+    scroll-snap-type: y proximity;
+    scrollbar-width: thin;
+    scrollbar-color: var(--line) transparent;
+  }
+  .splitOption {
+    scroll-snap-align: start;
+  }
 }
 .splitList h2 {
   display: flex;
@@ -1326,9 +1328,6 @@ summary {
   overflow-wrap: anywhere;
 }
 @media (max-width: 760px) {
-  .splitList {
-    max-height: 336px;
-  }
   .programmeList {
     margin: 0 0 8px 12px;
     padding-left: 8px;
