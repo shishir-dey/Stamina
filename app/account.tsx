@@ -2,7 +2,14 @@ import { useEffect, useRef, useState } from "react";
 import { createClient } from "@supabase/supabase-js";
 import { LogOut } from "lucide-react";
 import config from "./supabase.json";
-import { emptyState, read, storageKey, type State } from "./training";
+import {
+  emptyState,
+  read,
+  storageKey,
+  isWorkoutState,
+  type State,
+} from "./training";
+import { createWorkoutSync, type SyncStatus } from "./workout-sync";
 
 const local = import.meta.env.DEV && import.meta.env.VITE_LOCAL_SUPABASE_KEY;
 const url = local ? "http://127.0.0.1:54321" : config.url;
@@ -34,8 +41,8 @@ export function useIdentity() {
   return identity;
 }
 
-type AccountProps = Identity & { pending: boolean };
-export function Account({ userId, pending, signInFailed }: AccountProps) {
+type AccountProps = Identity & { pending: boolean; sync: SyncStatus };
+export function Account({ userId, pending, sync, signInFailed }: AccountProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(
     signInFailed ? "Google sign-in wasn’t completed. Try again." : "",
@@ -73,7 +80,11 @@ export function Account({ userId, pending, signInFailed }: AccountProps) {
         <>
           <h2>Signed in with Google</h2>
           <p>
-            {pending ? "Saving workouts…" : "Workouts saved to your account."}
+            {sync === "ready"
+              ? "Workouts and settings synced."
+              : sync === "saving"
+                ? "Saving changes…"
+                : "Sync paused."}
           </p>
           <button
             className="action soft"
@@ -123,99 +134,78 @@ export function Account({ userId, pending, signInFailed }: AccountProps) {
   );
 }
 
-type Sync =
-  | "ready"
-  | "loading"
-  | "loadError"
-  | "saving"
-  | "saveError"
-  | "conflict"
-  | "localError";
-export function useWorkouts(userId: string | null) {
+export function useWorkouts(userId: string | null, onRemoteChange: () => void) {
   const [data, update] = useState<State>(() =>
     userId ? emptyState() : read(),
   );
-  const [sync, setSync] = useState<Sync>(userId ? "loading" : "ready");
-  const [attempt, retry] = useState(0);
-  const revision = useRef<string | null>(null);
-  const queue = useRef<State | null>(null);
-  const writing = useRef(false);
-  const alive = useRef(true);
+  const [sync, setSync] = useState<SyncStatus>(userId ? "loading" : "ready");
+  const cloud = useRef<ReturnType<typeof createWorkoutSync> | null>(null);
 
-  useEffect(() => {
-    alive.current = true;
-    return () => {
-      alive.current = false;
-    };
-  }, []);
   useEffect(() => {
     if (!userId) return;
-    let stale = false;
-    setSync("loading");
-    async function load() {
-      try {
-        const { data: row, error } = await client
-          .from("workout_state")
-          .select("data,revision")
-          .eq("user_id", userId)
-          .maybeSingle();
-        if (error) throw error;
-        if (stale) return;
-        revision.current = row?.revision ?? null;
-        update(row?.data ?? emptyState());
-        localStorage.removeItem(storageKey);
-        setSync("ready");
-      } catch {
-        if (!stale) setSync("loadError");
-      }
-    }
-    void load();
-    return () => {
-      stale = true;
+    let initial = true;
+    const account = createWorkoutSync(
+      {
+        async load(revision) {
+          const query = client
+            .from("workout_state")
+            .select("data,revision")
+            .eq("user_id", userId);
+          // Unchanged rows return no payload, including the workout history.
+          if (revision) query.neq("revision", revision);
+          const { data: row, error } = await query.maybeSingle();
+          if (error) throw error;
+          if (row && (!row.revision || !isWorkoutState(row.data)))
+            throw Error("Invalid workout state");
+          return row;
+        },
+        async save(row, expected) {
+          const table = client.from("workout_state");
+          const query = expected
+            ? table.update(row).eq("user_id", userId).eq("revision", expected)
+            : table.insert({ ...row, user_id: userId });
+          const { data: result, error } = await query
+            .select("revision")
+            .maybeSingle();
+          if (error && error.code !== "23505") throw error;
+          return result?.revision === row.revision;
+        },
+      },
+      (next) => {
+        if (initial) {
+          localStorage.removeItem(storageKey);
+          initial = false;
+        } else onRemoteChange();
+        update(next);
+      },
+      setSync,
+      () => document.hidden || !!document.querySelector("dialog[open]"),
+    );
+    cloud.current = account;
+    const refresh = () => {
+      if (!document.hidden) void account.refresh();
     };
-  }, [userId, attempt]);
+    void account.refresh();
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("focus", refresh);
+    window.addEventListener("online", refresh);
+    window.addEventListener("pageshow", refresh);
+    const timer = window.setInterval(refresh, 20000);
+    return () => {
+      account.stop();
+      cloud.current = null;
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("focus", refresh);
+      window.removeEventListener("online", refresh);
+      window.removeEventListener("pageshow", refresh);
+      window.clearInterval(timer);
+    };
+  }, [userId, onRemoteChange]);
 
-  // Serialize writes and coalesce rapid edits. A stale tab may never silently
-  // overwrite another device's newer plan or workout history.
-  async function flush() {
-    if (!userId || writing.current) return;
-    writing.current = true;
-    setSync("saving");
-    try {
-      while (queue.current && alive.current) {
-        const snapshot = queue.current;
-        const next = crypto.randomUUID();
-        const row = { user_id: userId, revision: next, data: snapshot };
-        const table = client.from("workout_state");
-        const query = revision.current
-          ? table
-              .update(row)
-              .eq("user_id", userId)
-              .eq("revision", revision.current)
-          : table.insert(row);
-        const { data: saved, error } = await query
-          .select("revision")
-          .maybeSingle();
-        if (error && error.code !== "23505") throw error;
-        if (!saved) {
-          setSync("conflict");
-          return;
-        }
-        revision.current = next;
-        if (queue.current === snapshot) queue.current = null;
-      }
-      setSync("ready");
-    } catch {
-      setSync("saveError");
-    } finally {
-      writing.current = false;
-    }
-  }
   function setData(next: State) {
     update(next);
     if (userId) {
-      queue.current = next;
-      void flush();
+      void cloud.current?.change(next);
     } else {
       try {
         localStorage.setItem(storageKey, JSON.stringify(next));
@@ -225,7 +215,15 @@ export function useWorkouts(userId: string | null) {
       }
     }
   }
-  const pending = ["saving", "saveError", "conflict"].includes(sync);
+  function retry() {
+    void cloud.current?.refresh();
+  }
+  const pending = [
+    "saving",
+    "saveError",
+    "settingsConflict",
+    "conflict",
+  ].includes(sync);
   useEffect(() => {
     if (!pending) return;
     function warn(e: BeforeUnloadEvent) {
@@ -240,8 +238,7 @@ export function useWorkouts(userId: string | null) {
       <p className="empty">Loading workouts…</p>
     ) : sync === "loadError" ? (
       <div role="alert">
-        Couldn’t load workouts.{" "}
-        <button onClick={() => retry((n) => n + 1)}>Retry</button>
+        Couldn’t load workouts. <button onClick={retry}>Retry</button>
         <button onClick={() => client.auth.signOut({ scope: "local" })}>
           Sign out
         </button>
@@ -250,9 +247,24 @@ export function useWorkouts(userId: string | null) {
       <div role="alert">
         Device storage unavailable. Changes will only last until you reload.
       </div>
+    ) : sync === "refreshError" ? (
+      <div role="alert">
+        Couldn’t check for newer settings.{" "}
+        <button onClick={retry}>Retry</button>
+      </div>
     ) : sync === "saveError" ? (
       <div role="alert">
-        Changes haven’t been saved. <button onClick={flush}>Retry</button>
+        Changes haven’t been saved. <button onClick={retry}>Retry</button>
+      </div>
+    ) : sync === "settingsConflict" ? (
+      <div role="alert">
+        The same settings changed on two devices. Which changes should be kept?
+        <button onClick={() => cloud.current?.resolve("local")}>
+          This device
+        </button>
+        <button onClick={() => cloud.current?.resolve("remote")}>
+          Other device
+        </button>
       </div>
     ) : sync === "conflict" ? (
       <div role="alert">
@@ -265,7 +277,11 @@ export function useWorkouts(userId: string | null) {
     data,
     setData,
     status,
-    blocked: sync === "loading" || sync === "loadError",
-    account: { userId, pending },
+    blocked:
+      sync === "loading" ||
+      sync === "loadError" ||
+      sync === "settingsConflict" ||
+      sync === "conflict",
+    account: { userId, pending, sync },
   };
 }

@@ -379,19 +379,51 @@ export const storageKey = "stamina.workouts.v1";
 export function emptyState(): State {
   return { plan: 0, days: {}, edits: {}, history: [] };
 }
+// Reject snapshots from incompatible app versions before rendering or saving
+// anything back to the account. Optional settings may be absent on older rows.
+export function isWorkoutState(value: unknown): value is State {
+  const state = value as State | null;
+  const map = (v: unknown) => !!v && typeof v === "object" && !Array.isArray(v);
+  const validLifts = (list: Lift[]) =>
+    Array.isArray(list) &&
+    list.every(
+      (l) =>
+        Number.isInteger(l?.id) &&
+        exercise(l.id) &&
+        Number.isInteger(l.sets) &&
+        l.sets > 0,
+    );
+  const validSession = (s: Session) =>
+    !!plans[s?.plan]?.days[s.day] &&
+    validLifts(s.lifts) &&
+    s.lifts.length > 0 &&
+    Array.isArray(s.entries) &&
+    s.entries.length === s.lifts.length &&
+    s.entries.every((row) => Array.isArray(row) && row.every(map));
+  return (
+    !!state &&
+    Number.isInteger(state.plan) &&
+    !!plans[state.plan] &&
+    map(state.days) &&
+    Object.entries(state.days).every(
+      ([plan, day]) =>
+        Number.isInteger(day) && !!plans[Number(plan)]?.days[day],
+    ) &&
+    map(state.edits) &&
+    Object.values(state.edits).every(validLifts) &&
+    (state.variants === undefined || map(state.variants)) &&
+    (state.equipment === undefined ||
+      (Array.isArray(state.equipment) &&
+        state.equipment.every((e) => typeof e === "string"))) &&
+    (!state.active || validSession(state.active)) &&
+    Array.isArray(state.history) &&
+    state.history.every(validSession)
+  );
+}
 export function read(): State {
   try {
-    const saved = JSON.parse(
-      localStorage.getItem(storageKey) || "null",
-    ) as State | null;
-    if (
-      saved &&
-      plans[saved.plan] &&
-      saved.days &&
-      saved.edits &&
-      Array.isArray(saved.history)
-    )
-      return saved;
+    const saved = JSON.parse(localStorage.getItem(storageKey) || "null");
+    if (isWorkoutState(saved)) return saved;
   } catch {
     /* Storage can be unavailable in private mode. */
   }

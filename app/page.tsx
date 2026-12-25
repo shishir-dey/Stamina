@@ -1,6 +1,7 @@
 import {
   useState,
   useMemo,
+  useCallback,
   lazy,
   Suspense,
   useRef,
@@ -53,12 +54,20 @@ export default function Home() {
   return <Workspace key={identity.userId ?? "guest"} {...identity} />;
 }
 function Workspace({ userId, signInFailed }: Identity) {
-  const { data, setData, account, status, blocked } = useWorkouts(userId);
   const [tab, setTab] = useState<Tab>(signInFailed ? "Account" : "Today");
   const [panel, show] = useState<Panel>();
   const [selected, select] = useState<{ id: number; fixed?: Lift }>({ id: 0 });
   const [muscle, setMuscle] = useState({ name: "", group: "" });
   const [notice, notify] = useState<React.ReactNode>("");
+  const onRemoteChange = useCallback(() => {
+    // The undo action and editors refer to the previous workout snapshot.
+    notify("");
+    show(undefined);
+  }, []);
+  const { data, setData, account, status, blocked } = useWorkouts(
+    userId,
+    onRemoteChange,
+  );
   const { plan, days, edits, active, history } = data;
   const current = plans[plan];
   const index = days[plan] || 0;
