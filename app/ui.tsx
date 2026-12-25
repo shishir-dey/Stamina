@@ -19,7 +19,7 @@ import {
   exercise,
   exercises,
   previous,
-  range,
+  prescription,
   target,
   time,
   title,
@@ -115,9 +115,7 @@ export function WorkoutRow({ lift, open }: { lift: Lift; open: () => void }) {
     <button className="exerciseRow" onClick={open}>
       <Illustration id={lift.id} />
       <span className="rowTitle">{title(lift.id)}</span>
-      <span className="range">
-        {lift.sets} × {range(lift)}
-      </span>
+      <span className="range">{prescription(lift)}</span>
       <ChevronRight className="arrow" />
     </button>
   );
@@ -297,19 +295,21 @@ function Step({
 }
 export function Details({
   id,
+  fixed,
   lifts,
   save,
   day,
   history,
 }: {
   id: number;
+  fixed?: Lift;
   lifts: Lift[];
   save: (list: Lift[]) => void;
   day: string;
   history: State["history"];
 }) {
   const index = lifts.findIndex((l) => l.id === id);
-  const [draft, change] = useState(lifts[index] ?? defaults(id));
+  const [draft, change] = useState(fixed ?? lifts[index] ?? defaults(id));
   const [position, move] = useState(index);
   const last = previous(history, id)?.filter((s) => s.done);
   function submit() {
@@ -330,85 +330,100 @@ export function Details({
           Last session · {last.map((s) => formatSet(s, draft.unit)).join(", ")}
         </p>
       )}
-      <Step
-        name="Sets"
-        value={draft.sets}
-        max={12}
-        set={(sets) => change({ ...draft, sets })}
-      />
-      <div className="step">
-        Target
-        <select
-          aria-label="Target unit"
-          value={draft.unit}
-          onChange={(e) =>
-            change({ ...draft, unit: e.target.value as Lift["unit"] })
-          }
-        >
-          <option value="reps">Reps</option>
-          <option value="sec">Seconds</option>
-          <option value="min">Minutes</option>
-        </select>
-      </div>
-      <Step
-        name="Minimum"
-        value={draft.min}
-        max={300}
-        set={(min) => change({ ...draft, min, max: Math.max(min, draft.max) })}
-      />
-      <Step
-        name="Maximum"
-        value={draft.max}
-        max={300}
-        min={draft.min}
-        set={(max) => change({ ...draft, max })}
-      />
-      <Step
-        name="Rest"
-        value={draft.rest}
-        min={0}
-        max={600}
-        step={15}
-        display={time}
-        set={(rest) => change({ ...draft, rest })}
-      />
-      {index >= 0 && (
-        <div className="step">
-          <span>Order</span>
-          <button
-            className="icon soft"
-            disabled={!position}
-            onClick={() => move(position - 1)}
-            aria-label="Move up"
-          >
-            <ArrowUp />
-          </button>
-          <b>{position + 1}</b>
-          <button
-            className="icon soft"
-            disabled={position === lifts.length - 1}
-            onClick={() => move(position + 1)}
-            aria-label="Move down"
-          >
-            <ArrowDown />
-          </button>
-        </div>
+      {fixed ? (
+        <>
+          <p>
+            {fixed.open && !fixed.label
+              ? "Sets and reps are open."
+              : prescription(fixed)}
+          </p>
+          {fixed.note && <p>{fixed.note}</p>}
+        </>
+      ) : (
+        <>
+          <Step
+            name="Sets"
+            value={draft.sets}
+            max={12}
+            set={(sets) => change({ ...draft, sets })}
+          />
+          <div className="step">
+            Target
+            <select
+              aria-label="Target unit"
+              value={draft.unit}
+              onChange={(e) =>
+                change({ ...draft, unit: e.target.value as Lift["unit"] })
+              }
+            >
+              <option value="reps">Reps</option>
+              <option value="sec">Seconds</option>
+              <option value="min">Minutes</option>
+            </select>
+          </div>
+          <Step
+            name="Minimum"
+            value={draft.min}
+            max={300}
+            set={(min) =>
+              change({ ...draft, min, max: Math.max(min, draft.max) })
+            }
+          />
+          <Step
+            name="Maximum"
+            value={draft.max}
+            max={300}
+            min={draft.min}
+            set={(max) => change({ ...draft, max })}
+          />
+          <Step
+            name="Rest"
+            value={draft.rest}
+            min={0}
+            max={600}
+            step={15}
+            display={time}
+            set={(rest) => change({ ...draft, rest })}
+          />
+          {index >= 0 && (
+            <div className="step">
+              <span>Order</span>
+              <button
+                className="icon soft"
+                disabled={!position}
+                onClick={() => move(position - 1)}
+                aria-label="Move up"
+              >
+                <ArrowUp />
+              </button>
+              <b>{position + 1}</b>
+              <button
+                className="icon soft"
+                disabled={position === lifts.length - 1}
+                onClick={() => move(position + 1)}
+                aria-label="Move down"
+              >
+                <ArrowDown />
+              </button>
+            </div>
+          )}
+          <div className="actions">
+            {index >= 0 && (
+              <button
+                className="icon soft"
+                aria-label="Remove exercise"
+                onClick={() => save(lifts.filter((l) => l.id !== id))}
+              >
+                <Trash2 />
+              </button>
+            )}
+            <button className="action primary" onClick={submit}>
+              {index < 0 ? <Plus /> : <Check />}
+              {index < 0 ? "Add to " + day : "Save changes"}
+            </button>
+          </div>
+        </>
       )}
-      <div className="actions">
-        {index >= 0 && (
-          <button
-            className="icon soft"
-            aria-label="Remove exercise"
-            onClick={() => save(lifts.filter((l) => l.id !== id))}
-          >
-            <Trash2 />
-          </button>
-        )}
-        <button className="action primary" onClick={submit}>
-          {index < 0 ? <Plus /> : <Check />}
-          {index < 0 ? "Add to " + day : "Save changes"}
-        </button>
-      </div>
     </>
   );
 }

@@ -1,6 +1,8 @@
 # Stamina
 
-A mobile-first workout planner. **Today** opens your last selected workout. Pick a training day, rotate the model to see its primary muscle targets, or tap a muscle to see its exercises for the selected day. **Plans** combines the training splits and the library of 413 exercises imported from the supplied workbook. Change splits and add exercises in Plans. The selected day updates Today. The day’s exercises appear first in the library with a checkmark. Each split remembers its selected day.
+A mobile-first workout planner. **Today** opens your last selected workout. Pick a training day, rotate the model to see its primary muscle targets, or tap a muscle to see its exercises for the selected day. **Plans** combines the training splits and the library of 413 workbook exercises plus 19 movements from the profile routines. Change splits and add exercises in Plans. The selected day updates Today. The day’s exercises appear first in the library with a checkmark. Each split remembers its selected day.
+
+Under **Plans → Profiles**, choose from 14 people and 25 programmes. All programmes are listed under their profiles. Choose a routine to highlight it and see its exercises. For double sessions, select the day and AM or PM on the same row. The split overview has the schedule and source links. Fixed exercises stay pinned in Today and cannot be shuffled. Where the source specifies only the session focus, Stamina offers editable suggestions. An open target lets you record sets without a prescribed rep count.
 
 ## Run
 
@@ -23,6 +25,7 @@ The workflow installs locked dependencies, checks TypeScript and builds with the
 ## Data and assets
 
 - `app/training.ts` contains five original routines, with IDs matching the workbook. These routines are general starting points for healthy adults.
+- `app/profiles.ts` adds the routines from `Gym_Splits_14_Profiles.md`. `app/profile-sources.json` retains the links from the document. Preserve the order of plans and days for saved workout history.
 - To repeat the import with Python and openpyxl, run `python3 scripts/exercises.py "/path/to/Exercise Library.xlsx"`. Keep IDs stable so saved sessions and plans continue to reference the same exercises.
 - Vite calls `scripts/pack-muscles.ts` to extract every muscular mesh from the original `public/models/atlas.json` and its binary chunks. It preserves every triangle and name. The build ships the compressed muscle layer only. The original atlas does not provide separate geometry for every exercise target, including the latissimus dorsi.
 - [BodyParts3D](https://dbarchive.biosciencedbc.jp/en/bodyparts3d/download.html) © The Database Center for Life Science, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See [source attribution](public/ATTRIBUTION.md) for the existing atlas conversions. The workout app adds filtering, repacking and highlighting.

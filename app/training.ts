@@ -1,7 +1,9 @@
 import library from "./exercises.json" with { type: "json" };
 
+import { profileExercises, profilePlans } from "./profiles.ts";
+
 export type Exercise = (typeof library)[number];
-export const exercises = library;
+export const exercises = [...library, ...profileExercises];
 export function exercise(id: number) {
   return exercises[id - 1];
 }
@@ -57,6 +59,11 @@ export function target(id: number) {
 }
 export type Lift = {
   pinned?: boolean;
+  minSets?: number;
+  targets?: string[];
+  note?: string;
+  open?: boolean;
+  label?: string;
   id: number;
   sets: number;
   min: number;
@@ -64,15 +71,34 @@ export type Lift = {
   rest: number;
   unit: "reps" | "sec" | "min";
 };
-export type Day = { name: string; lifts: Lift[]; back: boolean };
-export type Plan = { name: string; days: Day[]; schedule: string };
+export type Day = {
+  name: string;
+  lifts: Lift[];
+  back: boolean;
+  fixed?: boolean;
+  tab?: string;
+  note?: string;
+  video?: string;
+};
+export type Plan = {
+  name: string;
+  days: Day[];
+  schedule: string;
+  variant?: string;
+  blocks?: string[];
+  sources?: Record<string, string>;
+};
 function lift(id: number, sets = 3, min = 8, max = 12, rest = 120): Lift {
   return { id, sets, min, max, rest, unit: "reps" };
 }
 export function defaults(id: number): Lift {
   if (exercise(id).part === "Cardio" || [379, 390, 391, 413].includes(id))
     return { ...lift(id, 1, 10, 20, 60), unit: "min" };
-  if ([75, 246, 317, 326, 332, 334, 339, 361, 363].includes(id))
+  if (
+    [75, 246, 317, 326, 332, 334, 339, 361, 363, 383, 422, 423, 425].includes(
+      id,
+    )
+  )
     return { ...lift(id, 3, 20, 40, 60), unit: "sec" };
   return lift(id);
 }
@@ -289,7 +315,29 @@ export const plans: Plan[] = [
       ),
     ],
   },
+  // Plan indexes are persisted in edits, active sessions and history. Append only.
+  ...profilePlans(defaults),
 ];
+export const splitGroups = Array.from(
+  new Set(plans.map((p) => p.name)),
+  (name) => ({
+    name,
+    ids: plans.flatMap((p, i) => (p.name === name ? [i] : [])),
+  }),
+);
+export function planTitle(p: Plan) {
+  return p.variant ? p.name + " · " + p.variant : p.name;
+}
+export function prescription(l: Lift) {
+  if (l.label) return l.label;
+  if (l.open) return "Open";
+  if (l.targets)
+    return l.targets.length === 2
+      ? l.targets.join(" / ")
+      : l.targets[0] + " → " + l.targets.at(-1);
+  const sets = l.minSets ? l.minSets + "–" + l.sets : l.sets;
+  return sets + " × " + range(l);
+}
 export function range(lift: Lift) {
   return (
     String(lift.min) +
@@ -321,6 +369,7 @@ export type Session = {
 export type State = {
   plan: number;
   days: Record<number, number>;
+  variants?: Record<string, number>;
   edits: Record<string, Lift[]>;
   active?: Session;
   equipment?: string[];

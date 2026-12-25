@@ -322,6 +322,7 @@ main {
   padding: 6px 0;
 }
 .exerciseRow + .exerciseRow:before,
+.splitOption + .splitOption > .listRow:before,
 .listRow + .listRow:before {
   content: "";
   height: 1px;
@@ -1222,4 +1223,121 @@ summary {
 }
 .googleSignIn:hover {
   background: var(--soft);
+}
+
+.splitList {
+  position: relative;
+  max-height: max(216px, calc(100svh - 200px));
+  overflow-y: auto;
+  scroll-snap-type: y proximity;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+.splitOption {
+  scroll-snap-align: start;
+}
+.splitList h2 {
+  display: flex;
+  align-items: center;
+  height: 54px;
+  margin: 0 10px;
+  font-size: 1.125rem;
+}
+.programmeList {
+  list-style: none;
+  margin: 0 10px 10px 24px;
+  padding: 0 0 0 10px;
+  border-left: 1px solid var(--line);
+}
+.programmeList button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
+  min-height: 42px;
+  padding: 6px 12px;
+  font-size: var(--label);
+  color: var(--gray);
+  text-align: left;
+  border-radius: var(--pill);
+}
+.programmeList button[aria-pressed="true"] {
+  color: var(--accent-text);
+  background: var(--accent-soft);
+}
+.programmeList svg {
+  width: 17px;
+  height: 17px;
+}
+@media (hover: hover) {
+  .programmeList button[aria-pressed="false"]:hover {
+    background: var(--soft);
+  }
+}
+.variant,
+.focus {
+  margin: 12px 0;
+}
+.focus {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+.sessionPicker {
+  display: flex;
+  gap: 8px;
+  container-type: inline-size;
+}
+.sessionPicker .days {
+  flex-basis: 0;
+  margin-top: 0;
+}
+.shortLabel {
+  display: none;
+}
+@container (max-width: 430px) {
+  .sessionPicker .fullLabel {
+    display: none;
+  }
+  .sessionPicker .shortLabel {
+    display: inline;
+  }
+}
+.variant + .days {
+  margin-top: 0;
+}
+.focus a {
+  color: var(--accent-text);
+  text-underline-offset: 3px;
+}
+.suggested {
+  color: var(--gray);
+  font-size: var(--label);
+  margin: 8px 0;
+}
+.pin:disabled {
+  opacity: 1;
+}
+.rowTitle,
+.logRow span {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 760px) {
+  .splitList {
+    max-height: 336px;
+  }
+  .programmeList {
+    margin: 0 0 8px 12px;
+    padding-left: 8px;
+  }
+  .programmeList button {
+    min-height: 44px;
+  }
+  .splitList h2 {
+    height: 48px;
+    margin-left: 0;
+  }
 }

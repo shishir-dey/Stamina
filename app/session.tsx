@@ -12,7 +12,8 @@ import {
   dateKey,
   formatSet,
   loggedSet,
-  range,
+  prescription,
+  planTitle,
   previous,
   time,
   title,
@@ -79,7 +80,7 @@ export function Tracker({
     next[index][i] = item;
     const restEnd =
       key === "done"
-        ? value && count + 1 < total
+        ? value && l.rest > 0 && count + 1 < total
           ? Date.now() + l.rest * 1000
           : 0
         : session.restEnd;
@@ -119,7 +120,7 @@ export function Tracker({
           onChange={(e) => go(Number(e.target.value))}
         >
           {lifts.map((lift, i) => (
-            <option key={lift.id} value={i}>
+            <option key={i} value={i}>
               {i + 1}. {title(lift.id)}
             </option>
           ))}
@@ -136,16 +137,17 @@ export function Tracker({
       {exercise(l.id).media && <Demo key={l.id} id={l.id} />}
       <div className="tags">
         <span className="tag">
-          {l.sets} × {range(l)}
-          {l.unit === "reps" ? " reps" : ""}
+          {prescription(l)}
+          {l.unit === "reps" && !l.open ? " reps" : ""}
         </span>
-        <span className="tag">{time(l.rest)} rest</span>
-        {l.unit === "reps" && (
+        {l.rest > 0 && <span className="tag">{time(l.rest)} rest</span>}
+        {!plans[session.plan].days[session.day].fixed && l.unit === "reps" && (
           <span className="tag" title="Finish with one or two reps in reserve">
             1–2 RIR
           </span>
         )}
       </div>
+      {l.note && <p>{l.note}</p>}
       <div className="setGrid">
         <span>Set</span>
         <span>kg</span>
@@ -175,7 +177,7 @@ export function Tracker({
             onFocus={(e) => e.target.select()}
             inputMode="numeric"
             disabled={s.done}
-            placeholder={String(l.min)}
+            placeholder={l.targets?.[i] ?? (l.open ? "—" : String(l.min))}
             value={s.reps}
             onChange={(e) => {
               if (/^\d{0,4}$/.test(e.target.value))
@@ -192,6 +194,21 @@ export function Tracker({
           </button>
         </div>
       ))}
+      {l.open && !l.label && (
+        <button
+          className="today"
+          onClick={() => {
+            const rows = entries.slice();
+            rows[index] = [
+              ...entries[index],
+              { weight: "", reps: "", done: false },
+            ];
+            update({ ...session, entries: rows });
+          }}
+        >
+          Add set
+        </button>
+      )}
       <Rest
         end={session.restEnd}
         skip={() => update({ ...session, restEnd: 0 })}
@@ -321,7 +338,7 @@ export function History({ history }: { history: State["history"] }) {
             <article key={session.finished}>
               <div className="heading">
                 <h3>
-                  {plan.name} · {plan.days[session.day].name}
+                  {planTitle(plan)} · {plan.days[session.day].name}
                 </h3>
                 <time>
                   {new Date(session.finished).toLocaleTimeString(undefined, {
@@ -342,7 +359,7 @@ export function History({ history }: { history: State["history"] }) {
                 );
                 if (detailed && !sets.length) return null;
                 return (
-                  <div className="logRow" key={l.id}>
+                  <div className="logRow" key={i}>
                     <span>{title(l.id)}</span>
                     <div>{sets}</div>
                   </div>
